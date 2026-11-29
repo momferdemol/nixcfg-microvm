@@ -14,7 +14,7 @@ The test guest SHALL boot with 2 virtual CPUs and 1024 MB of RAM as declared in 
 - **THEN** it reports 2 CPUs and approximately 1024 MB of memory
 
 ### Requirement: LAN network membership
-The guest SHALL configure `eth0` with static `192.168.10.12/24`, use `192.168.10.1` as default gateway and DNS resolver, keep DHCP disabled, and have outbound TCP connectivity through the LAN.
+The guest SHALL configure `eth0` with static `192.168.10.12/24`, use `192.168.10.1` as its default gateway, keep DHCP disabled, and have outbound TCP connectivity through the LAN.
 
 #### Scenario: Guest receives its static address
 - **WHEN** the guest finishes booting
@@ -68,5 +68,31 @@ The guest SHALL store its SSH server host key under `/var` so that restarts pres
 The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp600 host, when that machine provides a bridge named `br0` and the runner's `tap-up` script is run before `microvm-run`.
 
 #### Scenario: Build and boot off-host
-- **WHEN** `nix build .#test-runner` is run on another Linux machine, a `br0` bridge exists, `tap-up` is run, and the resulting runner is started
+- **WHEN** `nix build .#unbound-runner` is run on another Linux machine, a `br0` bridge exists, `tap-up` is run, and the resulting runner is started
 - **THEN** the guest boots with the same configuration and LAN address used on hp600
+
+### Requirement: Unbound DNS service
+The guest SHALL run unbound on `192.168.10.12:53` and `127.0.0.1:53`, accept DNS over TCP and UDP from `192.168.10.0/24` and localhost, forward the root zone to `1.1.1.1` and `9.9.9.9`, and validate DNSSEC.
+
+#### Scenario: LAN client resolves a public name
+- **WHEN** a machine on `192.168.10.0/24` sends a DNS query for a public name to `192.168.10.12`
+- **THEN** the guest answers through the configured forwarders
+
+#### Scenario: DNSSEC validation rejects bogus data
+- **WHEN** a client queries a name whose DNSSEC signature is deliberately broken
+- **THEN** the guest returns SERVFAIL instead of an unvalidated answer
+
+#### Scenario: Resolver answers over TCP and UDP
+- **WHEN** the guest has finished booting
+- **THEN** DNS queries to `192.168.10.12:53` succeed over both UDP and TCP
+
+#### Scenario: Guest uses its own resolver
+- **WHEN** a root shell in the guest resolves a public name through the system resolver
+- **THEN** the lookup succeeds through the local unbound instance
+
+### Requirement: Local DNS redirect
+The resolver SHALL answer `app.d35c.net` with `192.168.10.23` from a local redirect zone and SHALL NOT forward that name to an upstream resolver.
+
+#### Scenario: Local name resolves to the app host
+- **WHEN** a LAN client queries `app.d35c.net` at `192.168.10.12`
+- **THEN** the answer is `192.168.10.23`
