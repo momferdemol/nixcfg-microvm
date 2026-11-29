@@ -50,7 +50,12 @@
   # The operator account authenticates by key only
   security.sudo.wheelNeedsPassword = false;
 
-  # programs.firefox.enable = true;
+  # Active fast fetch at login
+  programs.bash = {
+    loginShellInit = ''
+      ${pkgs.fastfetch}/bin/fastfetch
+    '';
+  };
 
   # List packages installed in system profile.
   # Use https://search.nixos.org/ to search for packages (and options).

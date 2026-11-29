@@ -52,8 +52,20 @@
   ];
   networking.firewall.allowedUDPPorts = [ 53 ];
 
-  # dig is used by the documented guest-local resolver checks.
-  environment.systemPackages = [ pkgs.dnsutils ];
+  # Active fast fetch at login
+  programs.bash = {
+    loginShellInit = ''
+      ${pkgs.fastfetch}/bin/fastfetch
+    '';
+  };
+
+  # List packages installed in system profile.
+  # Use https://search.nixos.org/ to search for packages (and options).
+  environment.systemPackages = with pkgs; [
+    dig
+    dnsutils
+    fastfetch
+  ];
 
   # Forwarding LAN resolver, mirroring the Proxmox unbound VM. Bind the
   # explicit addresses so it does not contend with the systemd-resolved stub.
