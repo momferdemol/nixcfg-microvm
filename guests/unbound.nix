@@ -12,7 +12,7 @@
     interfaces = [
       {
         type = "tap";
-        id = "vm-test";
+        id = "vm-unbound";
         mac = "02:00:00:00:00:01";
       }
     ];
@@ -27,13 +27,13 @@
     ];
   };
 
-  # The runner's generated tap-up creates vm-test; attach it to the host
+  # The runner's generated tap-up creates vm-unbound; attach it to the host
   # bridge so the guest is a port on the LAN segment.
   microvm.binScripts.tap-up = lib.mkAfter ''
-    ${pkgs.iproute2}/bin/ip link set dev vm-test master br0
+    ${pkgs.iproute2}/bin/ip link set dev vm-unbound master br0
   '';
 
-  networking.hostName = "test";
+  networking.hostName = "unbound";
   networking.useDHCP = false;
   networking.interfaces.eth0.ipv4.addresses = [
     {
@@ -46,7 +46,48 @@
     interface = "eth0";
   };
   networking.nameservers = [ "192.168.10.1" ];
-  networking.firewall.allowedTCPPorts = [ 22 ];
+  networking.firewall.allowedTCPPorts = [
+    22
+    53
+  ];
+  networking.firewall.allowedUDPPorts = [ 53 ];
+
+  # dig is used by the documented guest-local resolver checks.
+  environment.systemPackages = [ pkgs.dnsutils ];
+
+  # Forwarding LAN resolver, mirroring the Proxmox unbound VM. Bind the
+  # explicit addresses so it does not contend with the systemd-resolved stub.
+  services.unbound = {
+    enable = true;
+    enableRootTrustAnchor = true;
+    settings = {
+      server = {
+        interface = [
+          "127.0.0.1"
+          "192.168.10.12"
+        ];
+        access-control = [
+          "127.0.0.0/8 allow"
+          "192.168.10.0/24 allow"
+        ];
+        qname-minimisation = true;
+        verbosity = 1;
+        private-domain = "app.d35c.net";
+        local-zone = [ "app.d35c.net. redirect" ];
+        local-data = [ ''"app.d35c.net. A 192.168.10.23"'' ];
+      };
+      forward-zone = [
+        {
+          name = ".";
+          forward-addr = [
+            "1.1.1.1"
+            "9.9.9.9"
+            "208.67.222.222"
+          ];
+        }
+      ];
+    };
+  };
 
   # Key-only SSH for root. The host key lives on the persistent /var volume so
   # the guest keeps its identity across restarts.

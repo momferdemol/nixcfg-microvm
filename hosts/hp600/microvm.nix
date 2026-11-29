@@ -8,7 +8,7 @@
   systemd.network = {
     enable = true;
 
-    # br0 carries the host's LAN address so the wired port and the test
+    # br0 carries the host's LAN address so the wired port and the unbound
     # guest's tap can share one L2 segment.
     netdevs."10-br0" = {
       netdevConfig = {
@@ -37,7 +37,7 @@
 
   # br0 must be configured before the tap is attached. network.target alone
   # does not guarantee that systemd-networkd has created the bridge.
-  systemd.services."microvm-tap-interfaces@test" = {
+  systemd.services."microvm-tap-interfaces@unbound" = {
     # Extend the microvm template unit for this instance instead of
     # generating a standalone unit that would drop its ExecStart.
     overrideStrategy = "asDropin";
@@ -45,7 +45,7 @@
     after = [ "network-online.target" ];
   };
 
-  microvm.vms.test = {
-    config = import ../../guests/test.nix;
+  microvm.vms.unbound = {
+    config = import ../../guests/unbound.nix;
   };
 }

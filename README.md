@@ -1,22 +1,22 @@
 # hp600: NixOS host with a declarative microvm
 
 This repository defines the `hp600` NixOS host (HP ProDesk 600 G6 Mini) and one
-inline declarative qemu microvm named `test`. Flake outputs:
+inline declarative qemu microvm named `unbound`. Flake outputs:
 
 - `.#hp600` — the NixOS host configuration.
-- `.#test-runner` — the guest runner, so the same guest can be booted on any
+- `.#unbound-runner` — the guest runner, so the same guest can be booted on any
   x86_64 Linux machine with KVM before the host is touched.
 
 ## Layout
 
 ```
-flake.nix                 # inputs + nixosConfigurations.hp600 + test-runner
+flake.nix                 # inputs + nixosConfigurations.hp600 + unbound-runner
 flake.lock                # pinned nixpkgs and microvm.nix
-guests/test.nix           # the guest NixOS configuration
+guests/unbound.nix           # the guest NixOS configuration
 hosts/hp600/default.nix   # imports hardware, host config, and microvm host bits
 hosts/hp600/configuration.nix
 hosts/hp600/hardware-configuration.nix
-hosts/hp600/microvm.nix   # static networking + microvm.vms.test
+hosts/hp600/microvm.nix   # static networking + microvm.vms.unbound
 ```
 
 ## What is configured
@@ -38,18 +38,23 @@ Host:
   because the account authenticates by key and has no local password.
 - Redistributable firmware enabled, which turns on the Intel microcode update
   line in `hardware-configuration.nix`.
-- `microvm.vms.test` declared inline; `microvm@test` is wanted by
+- `microvm.vms.unbound` declared inline; `microvm@unbound` is wanted by
   `microvms.target`, so it starts with the host.
 
-Guest (`guests/test.nix`):
+Guest (`guests/unbound.nix`):
 
 - qemu, 2 vCPU, 1024 MB RAM.
-- A `type = "tap"` interface `vm-test` with MAC `02:00:00:00:00:01`. The
+- A `type = "tap"` interface `vm-unbound` with MAC `02:00:00:00:00:01`. The
   runner's `tap-up` attaches it to the host bridge `br0`, so the guest is a
   port on the LAN segment.
 - Static `192.168.10.12/24` on `eth0`, gateway and DNS `192.168.10.1`, with
   DHCP disabled. The guest is reached directly at `192.168.10.12:22`; there is
   no host port forward.
+- unbound as a forwarding resolver on `192.168.10.12:53` and `127.0.0.1:53`.
+  It forwards the root zone to `1.1.1.1` and `9.9.9.9`, validates DNSSEC with
+  a root trust anchor, allows queries from localhost and `192.168.10.0/24`,
+  and answers `app.d35c.net` with `192.168.10.23`.
+- DNS (`53/tcp`, `53/udp`) open on the guest firewall alongside SSH.
 - A 512 MB volume mounted at `/var`; the root filesystem is disposable.
 - sshd with public-key-only root login; the host key is stored at
   `/var/lib/ssh/ssh_host_ed25519_key`.
@@ -113,13 +118,13 @@ After the reboot, verify:
 
 ```bash
 ip -br addr show br0               # 192.168.10.11/24
-networkctl status br0              # configured; eno1 and vm-test attached
+networkctl status br0              # configured; eno1 and vm-unbound attached
 ip -br addr show eno1              # UP with no IPv4 address
 ip -d link show eno1               # master br0
 ip route show default              # via 192.168.10.1
 getent hosts cache.nixos.org       # DNS through 192.168.10.1
-systemctl status microvm-tap-interfaces@test  # active (exited)
-systemctl status microvm@test      # active (running)
+systemctl status microvm-tap-interfaces@unbound  # active (exited)
+systemctl status microvm@unbound      # active (running)
 ```
 
 If `br0` did not come up, log in on the console and either inspect
@@ -137,7 +142,7 @@ ssh operator@192.168.10.11 'sudo -n true && echo sudo-ok'
 From the host:
 
 ```bash
-systemctl status microvm@test
+systemctl status microvm@unbound
 ssh root@192.168.10.12 'nproc; free -m'
 ssh root@192.168.10.12 'ip -br addr'
 ssh root@192.168.10.12 "timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443 && echo outbound-ok'"
@@ -165,16 +170,37 @@ ssh root@192.168.10.12
 
 The guest is a LAN peer, so no port forward or SSH jump host is involved.
 
+### DNS resolver
+
+The guest is staged as a resolver and nothing uses it yet: the hp600 host and
+LAN clients still resolve through `192.168.10.1`. From a machine on
+`192.168.10.0/24` with `dig`, query the guest directly:
+
+```bash
+dig @192.168.10.12 example.com        # UDP, forwarded to 1.1.1.1/9.9.9.9
+dig +tcp @192.168.10.12 example.com   # same query over TCP
+dig @192.168.10.12 app.d35c.net       # 192.168.10.23 from the local zone
+dig @192.168.10.12 dnssec-failed.org  # status: SERVFAIL
+ssh root@192.168.10.12 'dig @127.0.0.1 example.com'
+```
+
+Public-name lookups need `br0` to have an uplink. `app.d35c.net` is answered
+from the local redirect zone whether or not an uplink exists. DNSSEC is
+validated with the root trust anchor, so a name with a broken signature
+returns SERVFAIL instead of an unvalidated answer. The host's
+`resolvectl status` still lists `192.168.10.1`, and the router's DHCP
+configuration is untouched; the cutover is a separate change.
+
 ### Persistence check
 
 ```bash
 ssh root@192.168.10.12 'echo keep > /var/keep-test; echo drop > /root/drop-test'
-sudo systemctl restart microvm@test
+sudo systemctl restart microvm@unbound
 ssh root@192.168.10.12 'cat /var/keep-test; cat /root/drop-test'
 ```
 
 `/var/keep-test` survives while `/root/drop-test` does not. The guest state
-lives under `/var/lib/microvms/test/`; deleting `var.img` there also deletes
+lives under `/var/lib/microvms/unbound/`; deleting `var.img` there also deletes
 the guest's SSH host key, so the next connection shows a new fingerprint.
 
 ### Guest SSH host identity
@@ -183,7 +209,7 @@ the guest's SSH host key, so the next connection shows a new fingerprint.
 ssh-keyscan 192.168.10.12 | ssh-keygen -lf -
 ```
 
-The fingerprint stays the same across `systemctl restart microvm@test` and host
+The fingerprint stays the same across `systemctl restart microvm@unbound` and host
 reboots, because the key is on the persistent `/var` volume.
 
 ## Local smoke test before deploying
@@ -192,9 +218,9 @@ On this development machine (or any x86_64 Linux with KVM), the runner now
 needs a bridge named `br0`:
 
 ```bash
-nix build 'path:.#test-runner'
+nix build 'path:.#unbound-runner'
 
-# Provide the bridge the runner's tap-up attaches vm-test to.
+# Provide the bridge the runner's tap-up attaches vm-unbound to.
 sudo ip link add name br0 type bridge
 sudo ip link set br0 up
 # Any unused address in the guest's /24; .11 is the real hp600, so pick
@@ -205,7 +231,7 @@ sudo ip addr add 192.168.10.30/24 dev br0
 # sudo ip link set <uplink> master br0
 
 sudo $(readlink -f /path/to/repo/result)/bin/tap-up
-mkdir -p /tmp/microvm-test && cd /tmp/microvm-test
+mkdir -p /tmp/microvm-unbound && cd /tmp/microvm-unbound
 sudo $(readlink -f /path/to/repo/result)/bin/microvm-run
 ```
 
@@ -221,7 +247,7 @@ sudo ip addr replace 192.168.10.30/32 dev br0
 sudo ip route replace 192.168.10.12/32 dev br0
 ```
 
-The runner boots to a `root@test:~]#` prompt on the serial console via
+The runner boots to a `root@unbound:~]#` prompt on the serial console via
 autologin, and the guest answers at `ssh root@192.168.10.12`. Booting and SSH
 only need the local `br0`; outbound LAN or Internet access needs an uplink
 enslaved to `br0` and is not required for boot or SSH checks.

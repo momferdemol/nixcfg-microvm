@@ -21,7 +21,7 @@
         ];
       };
 
-      packages.x86_64-linux.test-runner =
-        self.nixosConfigurations.hp600.config.microvm.vms.test.config.config.microvm.declaredRunner;
+      packages.x86_64-linux.unbound-runner =
+        self.nixosConfigurations.hp600.config.microvm.vms.unbound.config.config.microvm.declaredRunner;
     };
 }
