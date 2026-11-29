@@ -7,22 +7,13 @@
     # 2048 hangs at exactly 2 GB on the microvm machine type.
     mem = 1024;
 
-    # qemu user-mode networking: the guest gets a slirp DHCP lease and is only
-    # reachable through the host-side forward below.
+    # The guest is a LAN peer: qemu attaches to the tap created by the
+    # runner's tap-up script, which the host also attaches to br0.
     interfaces = [
       {
-        type = "user";
-        id = "usernet";
+        type = "tap";
+        id = "vm-test";
         mac = "02:00:00:00:00:01";
-      }
-    ];
-
-    forwardPorts = [
-      {
-        from = "host";
-        host.address = "127.0.0.1";
-        host.port = 2222;
-        guest.port = 22;
       }
     ];
 
@@ -36,8 +27,25 @@
     ];
   };
 
+  # The runner's generated tap-up creates vm-test; attach it to the host
+  # bridge so the guest is a port on the LAN segment.
+  microvm.binScripts.tap-up = lib.mkAfter ''
+    ${pkgs.iproute2}/bin/ip link set dev vm-test master br0
+  '';
+
   networking.hostName = "test";
-  networking.useDHCP = true;
+  networking.useDHCP = false;
+  networking.interfaces.eth0.ipv4.addresses = [
+    {
+      address = "192.168.10.12";
+      prefixLength = 24;
+    }
+  ];
+  networking.defaultGateway = {
+    address = "192.168.10.1";
+    interface = "eth0";
+  };
+  networking.nameservers = [ "192.168.10.1" ];
   networking.firewall.allowedTCPPorts = [ 22 ];
 
   # Key-only SSH for root. The host key lives on the persistent /var volume so
