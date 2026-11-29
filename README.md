@@ -1,79 +1,124 @@
-# hp600: NixOS host with a declarative microvm
+# Multi-node NixOS site with declarative microvms
 
-This repository defines the `hp600` NixOS host (HP ProDesk 600 G6 Mini) and one
-inline declarative qemu microvm named `unbound`. Flake outputs:
+This repository defines a small site of two HP NixOS nodes, `hp600` and
+`hp601`, sharing one LAN. hp600 is the active host; hp601 is defined but not
+deployed. The guest inventory starts empty. Flake outputs:
 
-- `.#hp600` — the NixOS host configuration.
-- `.#unbound-runner` — the guest runner, so the same guest can be booted on any
-  x86_64 Linux machine with KVM before the host is touched.
+- `.#hp600` — the active NixOS host configuration.
+- `.#hp601` — the second NixOS host configuration, pending its hardware file.
+- `.#<node>-<guest>-runner` — a guest runner for each declared guest. No runner
+  exists while the guest inventory is empty.
 
 ## Layout
 
 ```
-flake.nix                 # inputs + nixosConfigurations.hp600 + unbound-runner
+flake.nix                 # inputs + hostDefs + generated guest runners
 flake.lock                # pinned nixpkgs and microvm.nix
-guests/unbound.nix           # the guest NixOS configuration
-hosts/hp600/default.nix   # imports hardware, host config, and microvm host bits
-hosts/hp600/configuration.nix
-hosts/hp600/hardware-configuration.nix
-hosts/hp600/microvm.nix   # static networking + microvm.vms.unbound
+sites/home.nix            # shared LAN, node, and guest address plan
+lib/keys.nix              # administrative public keys for hosts and guests
+hosts/hp600/              # hp600 hardware and node-specific configuration
+hosts/hp601/              # hp601 hardware and node-specific configuration
+modules/host/             # common host modules
+modules/guest/            # host-agnostic guest modules
+guests/                   # guest definitions, one directory per guest
+roles/dns.nix             # node-local DNS role
 ```
+
+The site plan assigns hp600 `192.168.10.11`, hp601 `192.168.10.13`, and leaves
+the guest maps under both hosts empty.
+
+## Site plan
+
+`sites/home.nix` is the single source of LAN and address facts:
+
+```nix
+{
+  lan = "192.168.10.0/24";
+  prefixLength = 24;
+  gateway = "192.168.10.1";
+  bridge = "br0";
+  app = "192.168.10.23";
+
+  hosts = {
+    hp600 = { address = "192.168.10.11"; uplink = "eno1"; guests = { }; };
+    hp601 = { address = "192.168.10.13"; uplink = "eno1"; guests = { }; };
+  };
+}
+```
+
+Both nodes share one L2 segment, so host and guest addresses must be unique.
+The flake passes this attrset and the node name to every host as `specialArgs`.
 
 ## What is configured
 
-Host:
+Common host modules live under `modules/host/`:
 
-- `networking.hostName = "hp600"`, `time.timeZone = "UTC"`,
-  `i18n.defaultLocale = "en_US.UTF-8"`.
-- A `systemd-networkd` bridge `br0` carries the static address
-  `192.168.10.11/24`, gateway and DNS `192.168.10.1`. The wired port `eno1`
-  is only a bridge member and holds no address of its own. NetworkManager is
-  disabled, so `systemd-networkd` is the only network stack.
-- systemd-boot with EFI variable writes, `configurationLimit = 10`, and
-  `linuxPackages_latest`.
-- `services.openssh` enabled, password and keyboard-interactive authentication
-  disabled, root login disabled.
-- Administrative user `operator` in `wheel` with the public key committed in
-  `hosts/hp600/configuration.nix`. `security.sudo.wheelNeedsPassword = false`
-  because the account authenticates by key and has no local password.
-- Redistributable firmware enabled, which turns on the Intel microcode update
-  line in `hardware-configuration.nix`.
-- `microvm.vms.unbound` declared inline; `microvm@unbound` is wanted by
-  `microvms.target`, so it starts with the host.
+- `base.nix` — systemd-boot, `linuxPackages_latest`, redistributable firmware,
+  flakes, hostname from `nodeName`, the key-only `operator` account using
+  `lib/keys.nix`, passwordless sudo for `wheel`, fastfetch, common packages,
+  key-only sshd with root login disabled, timezone, locale, and NetworkManager
+  disabled.
+- `network.nix` — a `systemd-networkd` bridge `br0` carrying the node's site
+  address with gateway and DNS `192.168.10.1`. The node's uplink is only a
+  bridge member and holds no address of its own.
+- `guests.nix` — maps `site.hosts.<node>.guests` to `microvm.vms`, passing the
+  site, the guest entry, and a tap name, with the host-side bridge attach.
+- `tap-attach.nix` — injected into each guest evaluation to append the bridge
+  attachment to the runner's `tap-up`.
 
-Guest (`guests/unbound.nix`):
+`hosts/hp600/default.nix` imports the common modules, its hardware file, and
+the DNS role. It owns only `system.stateVersion` and hp600-specific role
+enablement. `hosts/hp601/default.nix` has the same common imports and its own
+state version, but no DNS role yet.
 
-- qemu, 2 vCPU, 1024 MB RAM.
-- A `type = "tap"` interface `vm-unbound` with MAC `02:00:00:00:00:01`. The
-  runner's `tap-up` attaches it to the host bridge `br0`, so the guest is a
-  port on the LAN segment.
-- Static `192.168.10.12/24` on `eth0`, gateway and DNS `192.168.10.1`, with
-  DHCP disabled. The guest is reached directly at `192.168.10.12:22`; there is
-  no host port forward.
-- unbound as a forwarding resolver on `192.168.10.12:53` and `127.0.0.1:53`.
-  It forwards the root zone to `1.1.1.1` and `9.9.9.9`, validates DNSSEC with
-  a root trust anchor, allows queries from localhost and `192.168.10.0/24`,
-  and answers `app.d35c.net` with `192.168.10.23`.
-- DNS (`53/tcp`, `53/udp`) open on the guest firewall alongside SSH.
-- A 512 MB volume mounted at `/var`; the root filesystem is disposable.
-- sshd with public-key-only root login; the host key is stored at
-  `/var/lib/ssh/ssh_host_ed25519_key`.
-- Serial-console autologin for `root` for first-boot inspection.
+### DNS role
 
-## Before the first switch
+`roles/dns.nix` enables unbound as node infrastructure at the node's site
+address. On hp600:
+
+- listens on `127.0.0.1` and `192.168.10.11` over UDP and TCP;
+- allows queries from `127.0.0.0/8` and `192.168.10.0/24`;
+- forwards the root zone to `1.1.1.1`, `9.9.9.9`, and `208.67.222.222`;
+- validates DNSSEC with a root trust anchor;
+- answers `app.d35c.net` with `192.168.10.23` from a local redirect zone;
+- opens `53/tcp` and `53/udp`;
+- starts after `network-online.target` so it can bind the bridge address.
+
+The host and LAN clients still resolve through `192.168.10.1`. The role sets
+`services.unbound.resolveLocalQueries = false` so the nixpkgs module does not
+prepend `127.0.0.1` to `networking.nameservers`; the cutover is a separate
+change. This replaces the old `unbound` guest at `192.168.10.12`, which is
+retired in the new generation.
+
+### Guest framework
+
+`modules/guest/` provides a host-agnostic envelope: key-only root SSH with the
+host key under `/var/lib/ssh/`, serial root autologin, `dig` and `fastfetch`,
+firewall port 22, and a static `eth0` derived from the guest's site entry. A
+guest imports `../../modules/guest` and sets microvm resources and
+`system.stateVersion`.
+
+Declare a guest under a node in `sites/home.nix` with an `address` and `mac`;
+the optional `tap` defaults to `vm-<name>`. The guest never references `br0` or
+a node-specific file. Each declared guest produces
+`.#<node>-<guest>-runner`. The inventory is empty, so no `microvm.vms` entry
+and no runner package exists yet. See `guests/README.md` for the full contract
+and the `guests/<name>/default.nix` convention.
+
+## Before the first hp600 switch
 
 1. Make sure `192.168.10.11` is outside the router's DHCP pool, and keep a
    monitor and keyboard (or serial console) attached for the first switch. The
    switch replaces the network stack and moves the system to `nixos-unstable`.
-   It also moves the host address from `eno1` to `br0`, so `eno1` loses its
-   address; if the bridge fails to come up the host is unreachable over SSH.
-   The previous generation stays in the boot menu, so a bad switch is
+   It also moves the host address from the uplink to `br0`, so the uplink loses
+   its address; if the bridge fails to come up the host is unreachable over
+   SSH. The previous generation stays in the boot menu, so a bad switch is
    recoverable from the console.
 2. Copy the repository to the HP, including `flake.lock`. The static address
    and sshd do not exist until the first switch, so copy it on removable media
    or over the network to whatever address the fresh install currently has;
-   place it at `/etc/nixos`. The host config and hardware file must end up at
-   `hosts/hp600/configuration.nix` and `hosts/hp600/hardware-configuration.nix`.
+   place it at `/etc/nixos`. The node configuration is now the whole
+   `hosts/hp600/` directory; there is no separate `configuration.nix`.
 3. On the host, confirm the flake resolves `.#hp600`:
 
    ```bash
@@ -100,7 +145,7 @@ sudo nixos-rebuild switch --flake 'path:.#hp600' --option experimental-features 
 
 The `path:.` form also works for a plain copy that is not a git checkout.
 
-## First switch and reboot
+## First hp600 switch and reboot
 
 ```bash
 sudo nixos-rebuild switch --flake .#hp600 --option experimental-features 'nix-command flakes'
@@ -108,23 +153,23 @@ sudo reboot
 ```
 
 `--option experimental-features 'nix-command flakes'` is only needed if flakes
-are not already enabled; after the first switch,
-`hosts/hp600/configuration.nix` enables them persistently.
+are not already enabled; after the first switch, `modules/host/base.nix`
+enables them persistently.
 
 The reboot is required: the kernel changes to `linuxPackages_latest`, the
-network stack becomes `systemd-networkd`, and the microvm units start at boot.
+network stack becomes `systemd-networkd`, and unbound starts after the network.
 
 After the reboot, verify:
 
 ```bash
 ip -br addr show br0               # 192.168.10.11/24
-networkctl status br0              # configured; eno1 and vm-unbound attached
+networkctl status br0              # configured; eno1 attached
 ip -br addr show eno1              # UP with no IPv4 address
 ip -d link show eno1               # master br0
 ip route show default              # via 192.168.10.1
 getent hosts cache.nixos.org       # DNS through 192.168.10.1
-systemctl status microvm-tap-interfaces@unbound  # active (exited)
-systemctl status microvm@unbound      # active (running)
+systemctl status unbound           # active (running)
+ss -lntup | grep ':53 '            # unbound on 127.0.0.1 and 192.168.10.11
 ```
 
 If `br0` did not come up, log in on the console and either inspect
@@ -137,127 +182,70 @@ From another machine with the `operator` key:
 ssh operator@192.168.10.11 'sudo -n true && echo sudo-ok'
 ```
 
-## Guest verification
+## DNS verification
 
-From the host:
-
-```bash
-systemctl status microvm@unbound
-ssh root@192.168.10.12 'nproc; free -m'
-ssh root@192.168.10.12 'ip -br addr'
-ssh root@192.168.10.12 "timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443 && echo outbound-ok'"
-ssh root@192.168.10.12 'sshd -T | grep -Ei "^(passwordauthentication|permitrootlogin)"'
-```
-
-Expect `2` CPUs, about 1024 MB of RAM (roughly 950–1000 MiB usable in the
-guest), `eth0` with `192.168.10.12/24`, successful outbound TCP through
-`192.168.10.1`, and `PasswordAuthentication no` / `PermitRootLogin
-prohibit-password`.
-
-Confirm password authentication is refused:
+The node resolver is staged and nothing uses it yet: the hp600 host and LAN
+clients still resolve through `192.168.10.1`. From hp600 or another machine on
+`192.168.10.0/24` with `dig`, query the node directly:
 
 ```bash
-ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password \
-  root@192.168.10.12 true
-# root@192.168.10.12: Permission denied (publickey).
-```
-
-From another machine on `192.168.10.0/24`, reach the guest directly:
-
-```bash
-ssh root@192.168.10.12
-```
-
-The guest is a LAN peer, so no port forward or SSH jump host is involved.
-
-### DNS resolver
-
-The guest is staged as a resolver and nothing uses it yet: the hp600 host and
-LAN clients still resolve through `192.168.10.1`. From a machine on
-`192.168.10.0/24` with `dig`, query the guest directly:
-
-```bash
-dig @192.168.10.12 example.com        # UDP, forwarded to 1.1.1.1/9.9.9.9
-dig +tcp @192.168.10.12 example.com   # same query over TCP
-dig @192.168.10.12 app.d35c.net       # 192.168.10.23 from the local zone
-dig @192.168.10.12 dnssec-failed.org  # status: SERVFAIL
-ssh root@192.168.10.12 'dig @127.0.0.1 example.com'
+dig @192.168.10.11 example.com        # UDP, forwarded to the three upstreams
+dig +tcp @192.168.10.11 example.com   # same query over TCP
+dig @192.168.10.11 app.d35c.net       # 192.168.10.23 from the local zone
+dig @192.168.10.11 dnssec-failed.org  # status: SERVFAIL
+ssh operator@192.168.10.11 'dig @127.0.0.1 example.com'
 ```
 
 Public-name lookups need `br0` to have an uplink. `app.d35c.net` is answered
 from the local redirect zone whether or not an uplink exists. DNSSEC is
 validated with the root trust anchor, so a name with a broken signature
-returns SERVFAIL instead of an unvalidated answer. The host's
-`resolvectl status` still lists `192.168.10.1`, and the router's DHCP
-configuration is untouched; the cutover is a separate change.
+returns SERVFAIL instead of an unvalidated answer.
 
-### Persistence check
+The host's configured resolver remains `192.168.10.1`:
 
 ```bash
-ssh root@192.168.10.12 'echo keep > /var/keep-test; echo drop > /root/drop-test'
-sudo systemctl restart microvm@unbound
-ssh root@192.168.10.12 'cat /var/keep-test; cat /root/drop-test'
+resolvectl status | grep -A2 'Current DNS'
+nix eval --raw .#nixosConfigurations.hp600.config.networking.nameservers
 ```
 
-`/var/keep-test` survives while `/root/drop-test` does not. The guest state
-lives under `/var/lib/microvms/unbound/`; deleting `var.img` there also deletes
-the guest's SSH host key, so the next connection shows a new fingerprint.
+The router's DHCP configuration is untouched. The old unbound guest at
+`192.168.10.12` no longer exists in this generation; a rollback to the
+previous generation restores it.
 
-### Guest SSH host identity
+## Guest framework
+
+No guest is declared, so hp600 runs no `microvm@` service and exposes no
+runner package. Add the first guest when a workload exists:
+
+1. Create `guests/<name>/default.nix` importing `../../modules/guest` and
+   setting microvm resources and `system.stateVersion`.
+2. Add `<name>` under `hosts.hp600.guests` in `sites/home.nix` with an
+   `address`, `mac`, and optionally a `tap`.
+3. Build or run `.#hp600-<name>-runner`.
+
+The same guest definition can be declared under hp601 with a different site
+entry and becomes `.#hp601-<name>-runner`. `guests/README.md` documents the
+entry fields, the tap default, and the runner contract.
+
+## hp601: defined but not deployed
+
+`hosts/hp601/default.nix` imports the common host modules and its own
+`system.stateVersion`. Its hardware file must be generated on that machine;
+the committed placeholder fails loudly until it is replaced. hp600 evaluation
+is lazy and is not blocked by the placeholder.
+
+After the hardware file exists, the only remaining deployment action is:
 
 ```bash
-ssh-keyscan 192.168.10.12 | ssh-keygen -lf -
+sudo nixos-rebuild switch --flake .#hp601 --option experimental-features 'nix-command flakes'
 ```
 
-The fingerprint stays the same across `systemctl restart microvm@unbound` and host
-reboots, because the key is on the persistent `/var` volume.
-
-## Local smoke test before deploying
-
-On this development machine (or any x86_64 Linux with KVM), the runner now
-needs a bridge named `br0`:
-
-```bash
-nix build 'path:.#unbound-runner'
-
-# Provide the bridge the runner's tap-up attaches vm-unbound to.
-sudo ip link add name br0 type bridge
-sudo ip link set br0 up
-# Any unused address in the guest's /24; .11 is the real hp600, so pick
-# something else when this machine is already on that LAN.
-sudo ip addr add 192.168.10.30/24 dev br0
-
-# Optional: give br0 an uplink so the guest has LAN/Internet access.
-# sudo ip link set <uplink> master br0
-
-sudo $(readlink -f /path/to/repo/result)/bin/tap-up
-mkdir -p /tmp/microvm-unbound && cd /tmp/microvm-unbound
-sudo $(readlink -f /path/to/repo/result)/bin/microvm-run
-```
-
-`tap-up` creates the tap owned by the `microvm` user (as the hp600 host does).
-On a machine without that account, create it first (for example
-`sudo useradd --system --no-create-home microvm`) or create the tap manually.
-
-If the development machine is already on `192.168.10.0/24`, the `/24` bridge
-address adds a second route to that subnet. Scope it to the guest instead:
-
-```bash
-sudo ip addr replace 192.168.10.30/32 dev br0
-sudo ip route replace 192.168.10.12/32 dev br0
-```
-
-The runner boots to a `root@unbound:~]#` prompt on the serial console via
-autologin, and the guest answers at `ssh root@192.168.10.12`. Booting and SSH
-only need the local `br0`; outbound LAN or Internet access needs an uplink
-enslaved to `br0` and is not required for boot or SSH checks.
-
-Stop the guest with `microvm-shutdown` from the same directory, then clean up:
-
-```bash
-sudo $(readlink -f /path/to/repo/result)/bin/tap-down
-sudo ip link delete br0
-```
+hp601 uses `192.168.10.13` and its own uplink from the site plan. The DNS role
+is disabled there. To serve DNS from hp601 later, add the equivalent
+`roles.dns` block from `hosts/hp600/default.nix` with
+`interfaces = [ "127.0.0.1" site.hosts.${nodeName}.address ]`; the site entry
+makes it answer on `.13`. Do not enable it on both nodes unless both should
+answer the same local zone.
 
 ## Rollback
 
@@ -269,16 +257,20 @@ sudo nixos-rebuild list-generations
 sudo nixos-rebuild switch --rollback
 ```
 
-If the host is unreachable, select the previous generation from the systemd-boot
-menu at boot. A generation from before the bridge change restores the
-`192.168.10.11/24` address on `eno1` and the user-mode guest networking.
+If the host is unreachable, select the previous generation from the
+systemd-boot menu at boot. A generation from before this change restores the
+old `unbound` guest and its `192.168.10.12` endpoint. The old guest's
+`var.img` remains under `/var/lib/microvms/unbound/`; the new generation does
+not delete it, so rollback can reuse the guest and its SSH host key.
 
 ## Current boundaries
 
-- The guest is a LAN peer at `192.168.10.12:22`, reached directly with no host
-  port forward or jump host.
-- There is no in-guest Nix: the guest has no writable store overlay and no host
-  `/nix/store` share.
-- `/var` is the only persistent guest path. The SSH host key survives restarts
-  and host reboots, and resets only when `var.img` is deleted.
-- Sharing `/nix/store` with the guest is deferred to a later change.
+- hp600 is the only deployment target. hp601 is defined but not switched.
+- DNS runs on the node at `192.168.10.11`; the host and LAN clients still use
+  `192.168.10.1` until a separate cutover.
+- The guest inventory is empty. The guest framework is scaffolded and
+  exercised by the site entry and `guests/<name>/default.nix` contract.
+- There is no in-guest Nix: a future guest has no writable store overlay and no
+  host `/nix/store` share.
+- `/var` is the only persistent guest path. Sharing `/nix/store` with a guest
+  is deferred to a later change.
