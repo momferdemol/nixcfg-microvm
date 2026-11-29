@@ -25,8 +25,10 @@ Host:
 
 - `networking.hostName = "hp600"`, `time.timeZone = "UTC"`,
   `i18n.defaultLocale = "en_US.UTF-8"`.
-- Static address `192.168.10.11/24` on `eno1`, gateway and DNS
-  `192.168.10.1`, managed by `systemd-networkd`. NetworkManager is disabled.
+- A `systemd-networkd` bridge `br0` carries the static address
+  `192.168.10.11/24`, gateway and DNS `192.168.10.1`. The wired port `eno1`
+  is only a bridge member and holds no address of its own. NetworkManager is
+  disabled, so `systemd-networkd` is the only network stack.
 - systemd-boot with EFI variable writes, `configurationLimit = 10`, and
   `linuxPackages_latest`.
 - `services.openssh` enabled, password and keyboard-interactive authentication
@@ -42,8 +44,12 @@ Host:
 Guest (`guests/test.nix`):
 
 - qemu, 2 vCPU, 1024 MB RAM.
-- `type = "user"` networking: slirp DHCP, `10.0.2.15/24`, outbound TCP.
-- Host forward `127.0.0.1:2222` → guest `22`.
+- A `type = "tap"` interface `vm-test` with MAC `02:00:00:00:00:01`. The
+  runner's `tap-up` attaches it to the host bridge `br0`, so the guest is a
+  port on the LAN segment.
+- Static `192.168.10.12/24` on `eth0`, gateway and DNS `192.168.10.1`, with
+  DHCP disabled. The guest is reached directly at `192.168.10.12:22`; there is
+  no host port forward.
 - A 512 MB volume mounted at `/var`; the root filesystem is disposable.
 - sshd with public-key-only root login; the host key is stored at
   `/var/lib/ssh/ssh_host_ed25519_key`.
@@ -52,8 +58,12 @@ Guest (`guests/test.nix`):
 ## Before the first switch
 
 1. Make sure `192.168.10.11` is outside the router's DHCP pool, and keep a
-   monitor and keyboard attached for the first switch. The switch replaces the
-   network stack and moves the system to `nixos-unstable`.
+   monitor and keyboard (or serial console) attached for the first switch. The
+   switch replaces the network stack and moves the system to `nixos-unstable`.
+   It also moves the host address from `eno1` to `br0`, so `eno1` loses its
+   address; if the bridge fails to come up the host is unreachable over SSH.
+   The previous generation stays in the boot menu, so a bad switch is
+   recoverable from the console.
 2. Copy the repository to the HP, including `flake.lock`. The static address
    and sshd do not exist until the first switch, so copy it on removable media
    or over the network to whatever address the fresh install currently has;
@@ -102,11 +112,19 @@ network stack becomes `systemd-networkd`, and the microvm units start at boot.
 After the reboot, verify:
 
 ```bash
-ip -br addr show eno1              # 192.168.10.11/24
+ip -br addr show br0               # 192.168.10.11/24
+networkctl status br0              # configured; eno1 and vm-test attached
+ip -br addr show eno1              # UP with no IPv4 address
+ip -d link show eno1               # master br0
 ip route show default              # via 192.168.10.1
 getent hosts cache.nixos.org       # DNS through 192.168.10.1
+systemctl status microvm-tap-interfaces@test  # active (exited)
 systemctl status microvm@test      # active (running)
 ```
+
+If `br0` did not come up, log in on the console and either inspect
+`networkctl status br0` / `journalctl -u systemd-networkd` or boot the
+previous generation from the systemd-boot menu.
 
 From another machine with the `operator` key:
 
@@ -120,39 +138,39 @@ From the host:
 
 ```bash
 systemctl status microvm@test
-ssh -p 2222 root@127.0.0.1 'nproc; free -m'
-ssh -p 2222 root@127.0.0.1 'ip -br addr'
-ssh -p 2222 root@127.0.0.1 "timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443 && echo outbound-ok'"
-ssh -p 2222 root@127.0.0.1 'sshd -T | grep -Ei "^(passwordauthentication|permitrootlogin)"'
+ssh root@192.168.10.12 'nproc; free -m'
+ssh root@192.168.10.12 'ip -br addr'
+ssh root@192.168.10.12 "timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443 && echo outbound-ok'"
+ssh root@192.168.10.12 'sshd -T | grep -Ei "^(passwordauthentication|permitrootlogin)"'
 ```
 
 Expect `2` CPUs, about 1024 MB of RAM (roughly 950–1000 MiB usable in the
-guest), `eth0` with `10.0.2.15/24`, successful outbound TCP, and
-`PasswordAuthentication no` / `PermitRootLogin prohibit-password`.
+guest), `eth0` with `192.168.10.12/24`, successful outbound TCP through
+`192.168.10.1`, and `PasswordAuthentication no` / `PermitRootLogin
+prohibit-password`.
 
 Confirm password authentication is refused:
 
 ```bash
 ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password \
-  -p 2222 root@127.0.0.1 true
-# root@127.0.0.1: Permission denied (publickey).
+  root@192.168.10.12 true
+# root@192.168.10.12: Permission denied (publickey).
 ```
 
-From another LAN machine, reach the guest through the host:
+From another machine on `192.168.10.0/24`, reach the guest directly:
 
 ```bash
-ssh -J operator@192.168.10.11 -p 2222 root@127.0.0.1
+ssh root@192.168.10.12
 ```
 
-The guest is only reachable through that forward; it is not on
-`192.168.10.0/24`.
+The guest is a LAN peer, so no port forward or SSH jump host is involved.
 
 ### Persistence check
 
 ```bash
-ssh -p 2222 root@127.0.0.1 'echo keep > /var/keep-test; echo drop > /root/drop-test'
+ssh root@192.168.10.12 'echo keep > /var/keep-test; echo drop > /root/drop-test'
 sudo systemctl restart microvm@test
-ssh -p 2222 root@127.0.0.1 'cat /var/keep-test; cat /root/drop-test'
+ssh root@192.168.10.12 'cat /var/keep-test; cat /root/drop-test'
 ```
 
 `/var/keep-test` survives while `/root/drop-test` does not. The guest state
@@ -162,7 +180,7 @@ the guest's SSH host key, so the next connection shows a new fingerprint.
 ### Guest SSH host identity
 
 ```bash
-ssh-keyscan -p 2222 127.0.0.1 | ssh-keygen -lf -
+ssh-keyscan 192.168.10.12 | ssh-keygen -lf -
 ```
 
 The fingerprint stays the same across `systemctl restart microvm@test` and host
@@ -170,17 +188,50 @@ reboots, because the key is on the persistent `/var` volume.
 
 ## Local smoke test before deploying
 
-On this development machine (or any x86_64 Linux with KVM):
+On this development machine (or any x86_64 Linux with KVM), the runner now
+needs a bridge named `br0`:
 
 ```bash
 nix build 'path:.#test-runner'
+
+# Provide the bridge the runner's tap-up attaches vm-test to.
+sudo ip link add name br0 type bridge
+sudo ip link set br0 up
+# Any unused address in the guest's /24; .11 is the real hp600, so pick
+# something else when this machine is already on that LAN.
+sudo ip addr add 192.168.10.30/24 dev br0
+
+# Optional: give br0 an uplink so the guest has LAN/Internet access.
+# sudo ip link set <uplink> master br0
+
+sudo $(readlink -f /path/to/repo/result)/bin/tap-up
 mkdir -p /tmp/microvm-test && cd /tmp/microvm-test
-$(readlink -f /path/to/repo/result)/bin/microvm-run
+sudo $(readlink -f /path/to/repo/result)/bin/microvm-run
+```
+
+`tap-up` creates the tap owned by the `microvm` user (as the hp600 host does).
+On a machine without that account, create it first (for example
+`sudo useradd --system --no-create-home microvm`) or create the tap manually.
+
+If the development machine is already on `192.168.10.0/24`, the `/24` bridge
+address adds a second route to that subnet. Scope it to the guest instead:
+
+```bash
+sudo ip addr replace 192.168.10.30/32 dev br0
+sudo ip route replace 192.168.10.12/32 dev br0
 ```
 
 The runner boots to a `root@test:~]#` prompt on the serial console via
-autologin, and the host forward `127.0.0.1:2222` is available as on `hp600`.
-Stop it with `microvm-shutdown` from the same directory.
+autologin, and the guest answers at `ssh root@192.168.10.12`. Booting and SSH
+only need the local `br0`; outbound LAN or Internet access needs an uplink
+enslaved to `br0` and is not required for boot or SSH checks.
+
+Stop the guest with `microvm-shutdown` from the same directory, then clean up:
+
+```bash
+sudo $(readlink -f /path/to/repo/result)/bin/tap-down
+sudo ip link delete br0
+```
 
 ## Rollback
 
@@ -193,15 +244,15 @@ sudo nixos-rebuild switch --rollback
 ```
 
 If the host is unreachable, select the previous generation from the systemd-boot
-menu at boot.
+menu at boot. A generation from before the bridge change restores the
+`192.168.10.11/24` address on `eno1` and the user-mode guest networking.
 
-## Phase 1 boundaries
+## Current boundaries
 
-- The guest is reachable only through the host forward `127.0.0.1:2222`. It is
-  not on the LAN.
+- The guest is a LAN peer at `192.168.10.12:22`, reached directly with no host
+  port forward or jump host.
 - There is no in-guest Nix: the guest has no writable store overlay and no host
   `/nix/store` share.
 - `/var` is the only persistent guest path. The SSH host key survives restarts
   and host reboots, and resets only when `var.img` is deleted.
-- Bridge/tap networking and sharing `/nix/store` with the guest are deferred to
-  a later change.
+- Sharing `/nix/store` with the guest is deferred to a later change.
