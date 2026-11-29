@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The hp600 machine is a declaratively managed NixOS host that provides stable LAN addressing, administrative SSH access, and a supervised microvm runtime.
+Each site node is a declaratively managed NixOS host that provides stable LAN addressing, administrative SSH access, and a supervised microvm runtime for site-declared guests.
 
 ## Requirements
 

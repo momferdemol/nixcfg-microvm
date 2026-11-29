@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A minimal NixOS test guest can be declared inline in the host flake, booted under qemu, accessed over SSH, and restarted without losing its persistent state.
+A guest envelope can be declared on any site node, booted under qemu, accessed over SSH, and restarted without losing its persistent state; the guest definition depends only on site data, not on a specific host.
 
 ## Requirements
 
