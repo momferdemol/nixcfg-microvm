@@ -1,11 +1,11 @@
 # Multi-node NixOS site with declarative microvms
 
-This repository defines a small site of two HP NixOS nodes, `hp600` and
-`hp601`, sharing one LAN. hp600 is the active host; hp601 is defined but not
+This repository defines a small site of two HP NixOS nodes, `hp1` and
+`hp2`, sharing one LAN. hp1 is the active host; hp2 is defined but not
 deployed. The guest inventory starts empty. Flake outputs:
 
-- `.#hp600` — the active NixOS host configuration.
-- `.#hp601` — the second NixOS host configuration, pending its hardware file.
+- `.#hp1` — the active NixOS host configuration.
+- `.#hp2` — the second NixOS host configuration, pending its hardware file.
 - `.#<node>-<guest>-runner` — a guest runner for each declared guest. No runner
   exists while the guest inventory is empty.
 
@@ -16,15 +16,15 @@ flake.nix                 # inputs + hostDefs + generated guest runners
 flake.lock                # pinned nixpkgs and microvm.nix
 sites/home.nix            # shared LAN, node, and guest address plan
 lib/keys.nix              # administrative public keys for hosts and guests
-hosts/hp600/              # hp600 hardware and node-specific configuration
-hosts/hp601/              # hp601 hardware and node-specific configuration
+hosts/hp1/              # hp1 hardware and node-specific configuration
+hosts/hp2/              # hp2 hardware and node-specific configuration
 modules/host/             # common host modules
 modules/guest/            # host-agnostic guest modules
 guests/                   # guest definitions, one directory per guest
 roles/dns.nix             # node-local DNS role
 ```
 
-The site plan assigns hp600 `192.168.10.11`, hp601 `192.168.10.13`, and leaves
+The site plan assigns hp1 `192.168.10.11`, hp2 `192.168.10.13`, and leaves
 the guest maps under both hosts empty.
 
 ## Site plan
@@ -40,8 +40,8 @@ the guest maps under both hosts empty.
   app = "192.168.10.23";
 
   hosts = {
-    hp600 = { address = "192.168.10.11"; uplink = "eno1"; guests = { }; };
-    hp601 = { address = "192.168.10.13"; uplink = "eno1"; guests = { }; };
+    hp1 = { address = "192.168.10.11"; uplink = "eno1"; guests = { }; };
+    hp2 = { address = "192.168.10.13"; uplink = "eno1"; guests = { }; };
   };
 }
 ```
@@ -66,15 +66,15 @@ Common host modules live under `modules/host/`:
 - `tap-attach.nix` — injected into each guest evaluation to append the bridge
   attachment to the runner's `tap-up`.
 
-`hosts/hp600/default.nix` imports the common modules, its hardware file, and
-the DNS role. It owns only `system.stateVersion` and hp600-specific role
-enablement. `hosts/hp601/default.nix` has the same common imports and its own
+`hosts/hp1/default.nix` imports the common modules, its hardware file, and
+the DNS role. It owns only `system.stateVersion` and hp1-specific role
+enablement. `hosts/hp2/default.nix` has the same common imports and its own
 state version, but no DNS role yet.
 
 ### DNS role
 
 `roles/dns.nix` enables unbound as node infrastructure at the node's site
-address. On hp600:
+address. On hp1:
 
 - listens on `127.0.0.1` and `192.168.10.11` over UDP and TCP;
 - allows queries from `127.0.0.0/8` and `192.168.10.0/24`;
@@ -105,7 +105,7 @@ a node-specific file. Each declared guest produces
 and no runner package exists yet. See `guests/README.md` for the full contract
 and the `guests/<name>/default.nix` convention.
 
-## Before the first hp600 switch
+## Before the first hp1 switch
 
 1. Make sure `192.168.10.11` is outside the router's DHCP pool, and keep a
    monitor and keyboard (or serial console) attached for the first switch. The
@@ -118,15 +118,15 @@ and the `guests/<name>/default.nix` convention.
    and sshd do not exist until the first switch, so copy it on removable media
    or over the network to whatever address the fresh install currently has;
    place it at `/etc/nixos`. The node configuration is now the whole
-   `hosts/hp600/` directory; there is no separate `configuration.nix`.
-3. On the host, confirm the flake resolves `.#hp600`:
+   `hosts/hp1/` directory; there is no separate `configuration.nix`.
+3. On the host, confirm the flake resolves `.#hp1`:
 
    ```bash
    sudo nix --extra-experimental-features 'nix-command flakes' flake show
-   sudo nix --extra-experimental-features 'nix-command flakes' eval --raw .#nixosConfigurations.hp600.config.networking.hostName
+   sudo nix --extra-experimental-features 'nix-command flakes' eval --raw .#nixosConfigurations.hp1.config.networking.hostName
    ```
 
-   The second command must print `hp600`.
+   The second command must print `hp1`.
 
 ### Flakes and git
 
@@ -140,15 +140,15 @@ git add -A
 or bypass the git filter with a path flake:
 
 ```bash
-sudo nixos-rebuild switch --flake 'path:.#hp600' --option experimental-features 'nix-command flakes'
+sudo nixos-rebuild switch --flake 'path:.#hp1' --option experimental-features 'nix-command flakes'
 ```
 
 The `path:.` form also works for a plain copy that is not a git checkout.
 
-## First hp600 switch and reboot
+## First hp1 switch and reboot
 
 ```bash
-sudo nixos-rebuild switch --flake .#hp600 --option experimental-features 'nix-command flakes'
+sudo nixos-rebuild switch --flake .#hp1 --option experimental-features 'nix-command flakes'
 sudo reboot
 ```
 
@@ -184,8 +184,8 @@ ssh operator@192.168.10.11 'sudo -n true && echo sudo-ok'
 
 ## DNS verification
 
-The node resolver is staged and nothing uses it yet: the hp600 host and LAN
-clients still resolve through `192.168.10.1`. From hp600 or another machine on
+The node resolver is staged and nothing uses it yet: the hp1 host and LAN
+clients still resolve through `192.168.10.1`. From hp1 or another machine on
 `192.168.10.0/24` with `dig`, query the node directly:
 
 ```bash
@@ -205,7 +205,7 @@ The host's configured resolver remains `192.168.10.1`:
 
 ```bash
 resolvectl status | grep -A2 'Current DNS'
-nix eval --raw .#nixosConfigurations.hp600.config.networking.nameservers
+nix eval --raw .#nixosConfigurations.hp1.config.networking.nameservers
 ```
 
 The router's DHCP configuration is untouched. The old unbound guest at
@@ -214,35 +214,35 @@ previous generation restores it.
 
 ## Guest framework
 
-No guest is declared, so hp600 runs no `microvm@` service and exposes no
+No guest is declared, so hp1 runs no `microvm@` service and exposes no
 runner package. Add the first guest when a workload exists:
 
 1. Create `guests/<name>/default.nix` importing `../../modules/guest` and
    setting microvm resources and `system.stateVersion`.
-2. Add `<name>` under `hosts.hp600.guests` in `sites/home.nix` with an
+2. Add `<name>` under `hosts.hp1.guests` in `sites/home.nix` with an
    `address`, `mac`, and optionally a `tap`.
-3. Build or run `.#hp600-<name>-runner`.
+3. Build or run `.#hp1-<name>-runner`.
 
-The same guest definition can be declared under hp601 with a different site
-entry and becomes `.#hp601-<name>-runner`. `guests/README.md` documents the
+The same guest definition can be declared under hp2 with a different site
+entry and becomes `.#hp2-<name>-runner`. `guests/README.md` documents the
 entry fields, the tap default, and the runner contract.
 
-## hp601: defined but not deployed
+## hp2: defined but not deployed
 
-`hosts/hp601/default.nix` imports the common host modules and its own
+`hosts/hp2/default.nix` imports the common host modules and its own
 `system.stateVersion`. Its hardware file must be generated on that machine;
-the committed placeholder fails loudly until it is replaced. hp600 evaluation
+the committed placeholder fails loudly until it is replaced. hp1 evaluation
 is lazy and is not blocked by the placeholder.
 
 After the hardware file exists, the only remaining deployment action is:
 
 ```bash
-sudo nixos-rebuild switch --flake .#hp601 --option experimental-features 'nix-command flakes'
+sudo nixos-rebuild switch --flake .#hp2 --option experimental-features 'nix-command flakes'
 ```
 
-hp601 uses `192.168.10.13` and its own uplink from the site plan. The DNS role
-is disabled there. To serve DNS from hp601 later, add the equivalent
-`roles.dns` block from `hosts/hp600/default.nix` with
+hp2 uses `192.168.10.13` and its own uplink from the site plan. The DNS role
+is disabled there. To serve DNS from hp2 later, add the equivalent
+`roles.dns` block from `hosts/hp1/default.nix` with
 `interfaces = [ "127.0.0.1" site.hosts.${nodeName}.address ]`; the site entry
 makes it answer on `.13`. Do not enable it on both nodes unless both should
 answer the same local zone.
@@ -265,7 +265,7 @@ not delete it, so rollback can reuse the guest and its SSH host key.
 
 ## Current boundaries
 
-- hp600 is the only deployment target. hp601 is defined but not switched.
+- hp1 is the only deployment target. hp2 is defined but not switched.
 - DNS runs on the node at `192.168.10.11`; the host and LAN clients still use
   `192.168.10.1` until a separate cutover.
 - The guest inventory is empty. The guest framework is scaffolded and

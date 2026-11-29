@@ -31,11 +31,11 @@ The guest SHALL run sshd, SHALL accept only public-key authentication for root, 
 ## MODIFIED Requirements
 
 ### Requirement: Portable guest runner
-The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp600 host, when that machine provides a bridge named `br0` and the runner's `tap-up` script is run before `microvm-run`.
+The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp1 host, when that machine provides a bridge named `br0` and the runner's `tap-up` script is run before `microvm-run`.
 
 #### Scenario: Build and boot off-host
 - **WHEN** `nix build .#test-runner` is run on another Linux machine, a `br0` bridge exists, `tap-up` is run, and the resulting runner is started
-- **THEN** the guest boots with the same configuration and LAN address used on hp600
+- **THEN** the guest boots with the same configuration and LAN address used on hp1
 
 ## REMOVED Requirements
 

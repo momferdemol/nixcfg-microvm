@@ -49,7 +49,7 @@ Example skeleton:
 Declare the guest under the node that should run it in `sites/home.nix`:
 
 ```nix
-hosts.hp600.guests.example = {
+hosts.hp1.guests.example = {
   address = "192.168.10.21";
   mac = "02:00:00:00:00:21";
   # tap = "vm-example";  # optional; defaults to vm-<name>
@@ -69,13 +69,13 @@ Every declared guest produces a flake package named:
 .#<node>-<guest>-runner
 ```
 
-For example, after declaring `example` under `hp600`:
+For example, after declaring `example` under `hp1`:
 
 ```bash
-nix build .#hp600-example-runner
+nix build .#hp1-example-runner
 ```
 
 The runner embeds the node's site data and the guest's address and MAC, so the
-same guest definition declared under `hp601` builds
-`.#hp601-example-runner` with hp601's site entry. The guest inventory currently
+same guest definition declared under `hp2` builds
+`.#hp2-example-runner` with hp2's site entry. The guest inventory currently
 starts empty, so no runner package exists until the first guest is declared.

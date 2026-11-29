@@ -5,17 +5,18 @@
   prefixLength = 24;
   gateway = "192.168.10.1";
   bridge = "br0";
-  app = "192.168.10.23";
+  app = "192.168.10.6";
+  dev = "192.168.10.12";
 
   hosts = {
-    hp600 = {
-      address = "192.168.10.11";
+    hp1 = {
+      address = "192.168.10.5";
       uplink = "eno1";
       guests = { };
     };
 
-    hp601 = {
-      address = "192.168.10.13";
+    hp2 = {
+      address = "192.168.10.11";
       uplink = "eno1";
       guests = { };
     };

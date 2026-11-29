@@ -4,12 +4,12 @@
 
 See `proposal.md` for motivation and `specs/` for the behavior contract.
 
-The current repository has one host directory, `hosts/hp600`, and one guest, `guests/unbound.nix`. Host networking (`br0`, `eno1`, the static address) lives in `hosts/hp600/microvm.nix`, the DNS service is inside the guest, and the guest hardcodes the host bridge in `microvm.binScripts.tap-up`.
+The current repository has one host directory, `hosts/hp1`, and one guest, `guests/unbound.nix`. Host networking (`br0`, `eno1`, the static address) lives in `hosts/hp1/microvm.nix`, the DNS service is inside the guest, and the guest hardcodes the host bridge in `microvm.binScripts.tap-up`.
 
 Constraints that shape the approach:
 
 - Both HP nodes share one LAN, so all host and guest addresses must be unique.
-- hp600 is the only deployment target now; hp601 must be defined and deployable without common-code changes.
+- hp1 is the only deployment target now; hp2 must be defined and deployable without common-code changes.
 - DNS runs on the node, not in a guest, and keeps the three upstreams `1.1.1.1`, `9.9.9.9`, and `208.67.222.222`.
 - The guest framework is scaffolded now but the guest inventory is empty.
 - microvm.nix is pinned at `430a46d03ef15f1b8b715fafa85f21847960b783`; at that revision `microvm.vms.<name>` supports `specialArgs` and `extraModules`, and `extraModules` are merged into the guest evaluation.
@@ -22,14 +22,14 @@ Constraints that shape the approach:
 - Common host policy with per-node hardware, identity, and optional roles.
 - A node-local DNS role that is reusable without a microvm dependency.
 - A host-agnostic guest contract that works on either node and is exercised by a small scaffold, even with no guest declared.
-- hp600 deployable now; hp601 defined but not switched.
+- hp1 deployable now; hp2 defined but not switched.
 
 **Non-Goals:**
 
 - Cutting over the router, DHCP, host resolver, or LAN clients from `192.168.10.1`.
 - Live migration, shared guest storage, or clustering the two nodes.
 - A second DNS implementation or a DNS guest.
-- Generating hp601's real hardware file without access to that machine.
+- Generating hp2's real hardware file without access to that machine.
 - New flake frameworks or dependencies such as flake-parts.
 - Changing guest SSH policy, serial console, or `/var` persistence semantics.
 
@@ -48,8 +48,8 @@ Constraints that shape the approach:
   app = "192.168.10.23";
 
   hosts = {
-    hp600 = { address = "192.168.10.11"; uplink = "eno1"; guests = {}; };
-    hp601 = { address = "192.168.10.13"; uplink = "eno1"; guests = {}; };
+    hp1 = { address = "192.168.10.11"; uplink = "eno1"; guests = {}; };
+    hp2 = { address = "192.168.10.13"; uplink = "eno1"; guests = {}; };
   };
 }
 ```
@@ -58,7 +58,7 @@ The host network module, the DNS role enablement, and every guest read from this
 
 Rationale: both nodes are on the same L2. Duplicating `192.168.10.0/24`, the gateway, or the bridge in two host directories would make collision and drift likely. A shared plan makes the uniqueness rule visible in one place.
 
-Alternative considered: keep a `network.nix` per host. Rejected because it duplicates the site facts and makes hp601's address a second source of truth.
+Alternative considered: keep a `network.nix` per host. Rejected because it duplicates the site facts and makes hp2's address a second source of truth.
 
 ### Common host modules plus node directories
 
@@ -69,15 +69,15 @@ modules/host/
   network.nix      # systemd-networkd bridge, uplink, node address
   guests.nix       # site guests -> microvm.vms
   tap-attach.nix   # host-side bridge attach injected into guest eval
-hosts/hp600/
+hosts/hp1/
   default.nix      # imports modules/host, hardware, roles/dns
   hardware-configuration.nix
-hosts/hp601/
+hosts/hp2/
   default.nix      # imports modules/host, hardware
   hardware-configuration.nix
 ```
 
-The flake's `mkHost` adds `microvm.nixosModules.host`, passes `site` and `nodeName` through `specialArgs`, and imports `hosts/<node>`. The host directory owns only its hardware file, `system.stateVersion`, and node-specific role enablement. `modules/host/base.nix` must not hardcode `hp600`, `.11`, `eno1`, or `br0`.
+The flake's `mkHost` adds `microvm.nixosModules.host`, passes `site` and `nodeName` through `specialArgs`, and imports `hosts/<node>`. The host directory owns only its hardware file, `system.stateVersion`, and node-specific role enablement. `modules/host/base.nix` must not hardcode `hp1`, `.11`, `eno1`, or `br0`.
 
 Rationale: this is the "common configuration and node specific configuration" split. Adding a node is a site entry, a host directory, and a generated hardware file.
 
@@ -102,7 +102,7 @@ options.roles.dns = {
 
 The role enables `services.unbound` with `enableRootTrustAnchor = true`, maps `allowedClients` to `access-control`, uses one root `forward-zone` with the three forwarders, and opens `53/tcp` and `53/udp`. It adds `wants`/`after = [ "network-online.target" ]` to `systemd.services.unbound` so the bridge address exists before unbound binds it. It sets `services.unbound.resolveLocalQueries = cfg.useAsSystemResolver`; the default is false because the nixpkgs unbound module otherwise prepends `127.0.0.1` to `networking.nameservers` and silently cuts the node over to its own resolver.
 
-hp600 enables it in `hosts/hp600/default.nix`:
+hp1 enables it in `hosts/hp1/default.nix`:
 
 ```nix
 roles.dns = {
@@ -115,7 +115,7 @@ roles.dns = {
 };
 ```
 
-hp601 does not enable the role yet; adding the same block makes it serve `.13`.
+hp2 does not enable the role yet; adding the same block makes it serve `.13`.
 
 Rationale: DNS is node infrastructure with a stable address and firewall policy. A role module keeps it reusable and testable, and leaves the guest framework free of a hardcoded service. Binding explicit addresses also avoids a conflict with the systemd-resolved stub on `127.0.0.53`.
 
@@ -184,9 +184,9 @@ Packages are derived from the site guest inventory and named `<node>-<guest>-run
 
 Rationale: the nested `config.config` path is a microvm.nix evaluation detail. Naming runners by node and guest avoids collisions when the same guest is declared on both nodes.
 
-### hp601 is defined, hp600 is deployed
+### hp2 is defined, hp1 is deployed
 
-Both `nixosConfigurations.hp600` and `nixosConfigurations.hp601` exist. hp600 is the only target switched in this change. hp601's hardware file must be generated on that machine; the host directory and site entry are ready. The design assumes hp601's file is either committed from the machine or replaced by a placeholder that fails loudly until generated. hp600 evaluation is lazy and does not force hp601's configuration, so the active node is not blocked while the file is pending.
+Both `nixosConfigurations.hp1` and `nixosConfigurations.hp2` exist. hp1 is the only target switched in this change. hp2's hardware file must be generated on that machine; the host directory and site entry are ready. The design assumes hp2's file is either committed from the machine or replaced by a placeholder that fails loudly until generated. hp1 evaluation is lazy and does not force hp2's configuration, so the active node is not blocked while the file is pending.
 
 ## Risks / Trade-offs
 
@@ -194,26 +194,26 @@ Both `nixosConfigurations.hp600` and `nixosConfigurations.hp601` exist. hp600 is
 - **NixOS unbound silently changes the host resolver** → set `services.unbound.resolveLocalQueries = false` in the role and verify `networking.nameservers`/`resolvectl status` still show `192.168.10.1` after the switch.
 - **unbound binds the bridge address before `br0` is configured** → order `systemd.services.unbound` after `network-online.target` and verify after reboot with `systemctl status unbound` and `ss -lntup`.
 - **A shared site plan makes an address or MAC duplicate easy** → keep host and guest entries explicit, leave `.12`/`.14` free until assigned, and consider a small uniqueness assertion in the site file or a check.
-- **hp601 hardware is not hp600 hardware** → generate `hardware-configuration.nix` on hp601; do not copy disk UUIDs or the uplink name. The site entry's `uplink` is the per-node override.
-- **hp601's placeholder hardware file breaks flake-wide evaluation** → treat hp601 as an explicit deployment step; regenerate the file before running `nix flake check` or `nixos-rebuild --flake .#hp601`. hp600-only rebuilds remain lazy.
+- **hp2 hardware is not hp1 hardware** → generate `hardware-configuration.nix` on hp2; do not copy disk UUIDs or the uplink name. The site entry's `uplink` is the per-node override.
+- **hp2's placeholder hardware file breaks flake-wide evaluation** → treat hp2 as an explicit deployment step; regenerate the file before running `nix flake check` or `nixos-rebuild --flake .#hp2`. hp1-only rebuilds remain lazy.
 - **The guest framework has no consumer yet** → keep the contract in `guests/README.md`, add the first guest behind the same site entry, and avoid extra abstraction until that guest exists.
-- **Two resolvers on one LAN could confuse clients** → enable `roles.dns` on hp601 only when intended; both nodes answer the same local zone, so clients can use either.
+- **Two resolvers on one LAN could confuse clients** → enable `roles.dns` on hp2 only when intended; both nodes answer the same local zone, so clients can use either.
 - **Rolling back after removing the old guest** → the previous generation still contains the unbound guest and its `var.img`; the new generation leaves `/var/lib/microvms/unbound` untouched. If rollback is needed, the old service and `.12` return.
 - **`private-domain`/`local-zone` behavior with DNSSEC** → keep the current unbound settings in the role and test `app.d35c.net` plus `dnssec-failed.org` after the switch.
 
 ## Migration Plan
 
-1. Add `sites/home.nix` and `lib/keys.nix`; add `modules/host/` and refactor hp600 to import the common modules. Preserve the existing bootloader, user, SSH, package, and timezone settings.
-2. Add `roles/dns.nix`, enable it on hp600, and remove the unbound guest and `.#unbound-runner`. Keep the host and LAN resolver at `192.168.10.1`.
+1. Add `sites/home.nix` and `lib/keys.nix`; add `modules/host/` and refactor hp1 to import the common modules. Preserve the existing bootloader, user, SSH, package, and timezone settings.
+2. Add `roles/dns.nix`, enable it on hp1, and remove the unbound guest and `.#unbound-runner`. Keep the host and LAN resolver at `192.168.10.1`.
 3. Add `modules/guest/`, `modules/host/guests.nix`, `tap-attach.nix`, and `guests/README.md`; leave every site `guests` map empty.
-4. Add `hosts/hp601/` and its site entry. Generate hp601's hardware file on that machine before first use; until then use a placeholder that fails loudly.
-5. Evaluate hp600 and, when its hardware file exists, hp601. Confirm hp600's network, SSH, and firewall values are unchanged except for the new DNS role, and that no guest runner exists.
-6. Switch hp600 with console access. Verify `.11` on `br0`, `dig @192.168.10.11` over UDP/TCP, `app.d35c.net`, `dnssec-failed.org` returning SERVFAIL, and the host's `resolvectl status` still showing `.1`. Confirm `.12` is no longer an unbound endpoint.
-7. Do not switch hp601. Later, generate its hardware file, switch it, and optionally enable the same `roles.dns` block for `.13`.
+4. Add `hosts/hp2/` and its site entry. Generate hp2's hardware file on that machine before first use; until then use a placeholder that fails loudly.
+5. Evaluate hp1 and, when its hardware file exists, hp2. Confirm hp1's network, SSH, and firewall values are unchanged except for the new DNS role, and that no guest runner exists.
+6. Switch hp1 with console access. Verify `.11` on `br0`, `dig @192.168.10.11` over UDP/TCP, `app.d35c.net`, `dnssec-failed.org` returning SERVFAIL, and the host's `resolvectl status` still showing `.1`. Confirm `.12` is no longer an unbound endpoint.
+7. Do not switch hp2. Later, generate its hardware file, switch it, and optionally enable the same `roles.dns` block for `.13`.
 8. Roll back with `nixos-rebuild switch --rollback` or the systemd-boot menu if host access or DNS fails. The previous generation restores the unbound guest and `.12`.
 
 ## Open Questions
 
-- hp601's actual hardware file, uplink name, and `system.stateVersion` are unknown until that machine is prepared. They do not change the approach or task breakdown.
-- Whether hp601 should also run `roles.dns` immediately is a deployment choice; the role is ready.
+- hp2's actual hardware file, uplink name, and `system.stateVersion` are unknown until that machine is prepared. They do not change the approach or task breakdown.
+- Whether hp2 should also run `roles.dns` immediately is a deployment choice; the role is ready.
 - Whether to cut over the host and LAN clients to `.11` is deliberately a separate change.

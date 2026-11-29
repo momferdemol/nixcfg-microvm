@@ -6,7 +6,7 @@ See `proposal.md` for motivation and the delta specs for required behavior.
 
 Phase 1 configuration:
 
-- `hosts/hp600/microvm.nix` sets `networking.useNetworkd = true` and gives
+- `hosts/hp1/microvm.nix` sets `networking.useNetworkd = true` and gives
   `eno1` static `192.168.10.11/24`, gateway and DNS `192.168.10.1`.
 - `guests/test.nix` declares one qemu `type = "user"` interface, DHCP, and
   `microvm.forwardPorts` for `127.0.0.1:2222 -> 22`.
@@ -32,7 +32,7 @@ Relevant microvm.nix behavior at that revision:
 
 - Make the host the L2 path between `eno1` and the guest, with the host's
   existing LAN address preserved on a bridge.
-- Keep one guest definition used by both hp600 and `.#test-runner`, so the
+- Keep one guest definition used by both hp1 and `.#test-runner`, so the
   LAN guest can be exercised before the host switch.
 - Keep the change reversible through ordinary NixOS generations.
 

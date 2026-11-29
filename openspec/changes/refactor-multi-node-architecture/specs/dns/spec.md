@@ -9,19 +9,19 @@ A site node can run the LAN DNS role: a forwarding, DNSSEC-validating resolver w
 ### Requirement: Node-local DNS role
 The DNS role SHALL run on a site node as a NixOS service and SHALL NOT require a microvm guest, guest tap, or guest volume.
 
-#### Scenario: hp600 serves DNS without a guest
-- **WHEN** hp600 boots with the DNS role enabled and no guests declared
-- **THEN** unbound is active on hp600 and no `microvm@` service is required for DNS
+#### Scenario: hp1 serves DNS without a guest
+- **WHEN** hp1 boots with the DNS role enabled and no guests declared
+- **THEN** unbound is active on hp1 and no `microvm@` service is required for DNS
 
 #### Scenario: Second node can enable the role
-- **WHEN** hp601 boots with the DNS role enabled
-- **THEN** hp601 serves DNS on its site address `192.168.10.13`
+- **WHEN** hp2 boots with the DNS role enabled
+- **THEN** hp2 serves DNS on its site address `192.168.10.13`
 
 ### Requirement: Resolver listeners
 The resolver SHALL accept DNS queries on `127.0.0.1` and the node's site address over both UDP and TCP.
 
 #### Scenario: Local query
-- **WHEN** a root shell on hp600 runs `dig @127.0.0.1 example.com`
+- **WHEN** a root shell on hp1 runs `dig @127.0.0.1 example.com`
 - **THEN** the query succeeds
 
 #### Scenario: LAN query over UDP and TCP
@@ -78,5 +78,5 @@ The resolver SHALL start only after the node's network is online so it can bind 
 The node SHALL serve DNS at its site address while the host and LAN clients continue to use `192.168.10.1` until a later change.
 
 #### Scenario: Resolver staged without cutover
-- **WHEN** hp600 boots with the DNS role enabled
+- **WHEN** hp1 boots with the DNS role enabled
 - **THEN** `dig @192.168.10.11` works and the host's configured resolver and LAN DHCP remain `192.168.10.1`

@@ -1,5 +1,5 @@
 {
-  description = "NixOS hosts hp600 and hp601 with declarative microvm guests";
+  description = "NixOS hosts hp1 and hp2 with declarative microvm guests";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -21,8 +21,8 @@
       site = import ./sites/home.nix;
 
       hostDefs = {
-        hp600 = { };
-        hp601 = { };
+        hp1 = { };
+        hp2 = { };
       };
 
       mkHost =

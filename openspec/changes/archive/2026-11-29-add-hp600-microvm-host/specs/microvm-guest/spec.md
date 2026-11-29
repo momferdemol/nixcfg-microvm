@@ -57,8 +57,8 @@ The guest SHALL store its SSH server host key under `/var` so that restarts pres
 - **THEN** the guest presents the same fingerprint
 
 ### Requirement: Portable guest runner
-The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp600 host.
+The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp1 host.
 
 #### Scenario: Build and boot off-host
 - **WHEN** `nix build .#test-runner` is run on another Linux machine and the resulting runner is started
-- **THEN** the guest boots with the same configuration used on hp600
+- **THEN** the guest boots with the same configuration used on hp1

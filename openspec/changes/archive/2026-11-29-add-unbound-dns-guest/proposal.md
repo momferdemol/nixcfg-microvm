@@ -2,7 +2,7 @@
 
 ## Why
 
-The hp600 host is intended to be a small LAN server, and DNS for the LAN is currently provided by a separate unbound VM on Proxmox. Moving that role into the single declarative microvm makes the resolver part of the same flake, removes a separate VM from the critical path, and reproduces a configuration that is already known to work.
+The hp1 host is intended to be a small LAN server, and DNS for the LAN is currently provided by a separate unbound VM on Proxmox. Moving that role into the single declarative microvm makes the resolver part of the same flake, removes a separate VM from the critical path, and reproduces a configuration that is already known to work.
 
 ## What Changes
 
@@ -11,7 +11,7 @@ The hp600 host is intended to be a small LAN server, and DNS for the LAN is curr
 - Listen on `127.0.0.1` and `192.168.10.12` explicitly, avoiding a bind conflict with the guest's systemd-resolved stub.
 - Open DNS (`53/tcp` and `53/udp`) on the guest firewall alongside the existing SSH port.
 - Keep the guest's static address `192.168.10.12/24`, its 2 vCPU / 1024 MB sizing, its persistent `/var` volume, its key-only SSH policy, and its serial console.
-- Do not cut over clients. The hp600 host and LAN clients continue to use `192.168.10.1`; a follow-up change points the router and host at the guest and retires the Proxmox VM.
+- Do not cut over clients. The hp1 host and LAN clients continue to use `192.168.10.1`; a follow-up change points the router and host at the guest and retires the Proxmox VM.
 
 ## Capabilities
 
@@ -27,7 +27,7 @@ None.
 ## Impact
 
 - `guests/test.nix` -> `guests/unbound.nix` (rename plus unbound service).
-- `hosts/hp600/microvm.nix` (guest module reference and tap service name).
+- `hosts/hp1/microvm.nix` (guest module reference and tap service name).
 - `flake.nix` (`.#test-runner` -> `.#unbound-runner`).
 - `README.md` (guest name, runner name, verification commands, and the staged-DNS boundary).
 - `openspec/specs/microvm-guest/spec.md` and `openspec/specs/microvm-host/spec.md` via the delta specs.

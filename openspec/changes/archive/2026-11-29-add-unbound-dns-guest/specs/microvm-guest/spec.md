@@ -46,8 +46,8 @@ The guest SHALL configure `eth0` with static `192.168.10.12/24`, use `192.168.10
 - **THEN** `eth0` still carries `192.168.10.12/24`
 
 ### Requirement: Portable guest runner
-The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp600 host, when that machine provides a bridge named `br0` and the runner's `tap-up` script is run before `microvm-run`.
+The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp1 host, when that machine provides a bridge named `br0` and the runner's `tap-up` script is run before `microvm-run`.
 
 #### Scenario: Build and boot off-host
 - **WHEN** `nix build .#unbound-runner` is run on another Linux machine, a `br0` bridge exists, `tap-up` is run, and the resulting runner is started
-- **THEN** the guest boots with the same configuration and LAN address used on hp600
+- **THEN** the guest boots with the same configuration and LAN address used on hp1

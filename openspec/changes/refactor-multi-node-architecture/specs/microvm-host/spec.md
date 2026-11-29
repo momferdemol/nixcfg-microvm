@@ -5,13 +5,13 @@
 ### Requirement: Site node inventory
 The flake SHALL expose a NixOS configuration for every node in the site plan, and each node SHALL use its site-assigned address, uplink, bridge, and guest inventory.
 
-#### Scenario: hp600 configuration evaluates
-- **WHEN** `nixosConfigurations.hp600` is evaluated
-- **THEN** its hostname is `hp600`, its site address is `192.168.10.11/24`, and its guests are the entries under `hp600` in the site plan
+#### Scenario: hp1 configuration evaluates
+- **WHEN** `nixosConfigurations.hp1` is evaluated
+- **THEN** its hostname is `hp1`, its site address is `192.168.10.11/24`, and its guests are the entries under `hp1` in the site plan
 
-#### Scenario: hp601 configuration evaluates
-- **WHEN** `nixosConfigurations.hp601` is evaluated with its hardware file present
-- **THEN** its hostname is `hp601`, its site address is `192.168.10.13/24`, and its guests are the entries under `hp601` in the site plan
+#### Scenario: hp2 configuration evaluates
+- **WHEN** `nixosConfigurations.hp2` is evaluated with its hardware file present
+- **THEN** its hostname is `hp2`, its site address is `192.168.10.13/24`, and its guests are the entries under `hp2` in the site plan
 
 ## MODIFIED Requirements
 
@@ -19,11 +19,11 @@ The flake SHALL expose a NixOS configuration for every node in the site plan, an
 Each site node SHALL present a bridge `br0` that enslaves its site uplink, SHALL be reachable at its site-assigned address on `br0` after every boot, and SHALL use `192.168.10.1` as its default gateway and DNS resolver.
 
 #### Scenario: Host reachable after reboot
-- **WHEN** hp600 completes booting
+- **WHEN** hp1 completes booting
 - **THEN** `br0` carries `192.168.10.11/24`, the node can reach `192.168.10.1`, and the node answers on `192.168.10.11`
 
-#### Scenario: hp601 reachable after reboot
-- **WHEN** hp601 completes booting
+#### Scenario: hp2 reachable after reboot
+- **WHEN** hp2 completes booting
 - **THEN** `br0` carries `192.168.10.13/24`, the node can reach `192.168.10.1`, and the node answers on `192.168.10.13`
 
 #### Scenario: Wired interface is a bridge port

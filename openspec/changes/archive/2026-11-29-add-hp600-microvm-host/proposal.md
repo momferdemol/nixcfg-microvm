@@ -9,8 +9,8 @@ Doing it now establishes the flake layout, the host/guest boundary, and a verifi
 ## What Changes
 
 - Add a `flake.nix` that pins `nixpkgs` to `nixos-unstable` and consumes `microvm.nix` with its `nixpkgs` input following the host's.
-- Move the generated `hardware-configuration.nix` into `hosts/hp600/` and add the host's existing `configuration.nix` beside it, preserving the installed bootloader, users, locale, and timezone.
-- Define the `hp600` NixOS host with:
+- Move the generated `hardware-configuration.nix` into `hosts/hp1/` and add the host's existing `configuration.nix` beside it, preserving the installed bootloader, users, locale, and timezone.
+- Define the `hp1` NixOS host with:
   - a static address `192.168.10.11/24`, gateway `192.168.10.1`, on the wired interface via `systemd-networkd`;
   - SSH access for the existing administrative user;
   - the microvm.nix host module, KVM, and microcode updates;
@@ -35,7 +35,7 @@ Out of scope for this change:
 
 ### New Capabilities
 
-- `microvm-host`: the `hp600` machine is a declaratively managed NixOS host with stable LAN addressing, SSH administration, KVM availability, and a systemd-managed microvm runtime.
+- `microvm-host`: the `hp1` machine is a declaratively managed NixOS host with stable LAN addressing, SSH administration, KVM availability, and a systemd-managed microvm runtime.
 - `microvm-guest`: a minimal test guest can be declared inline, built from the host flake, booted under qemu, reached over SSH through a host-side port forward, and rebooted without losing its `/var` state.
 
 ### Modified Capabilities

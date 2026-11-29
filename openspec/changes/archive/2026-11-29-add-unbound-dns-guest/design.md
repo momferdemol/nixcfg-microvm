@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` for motivation and the delta specs for required behavior. The current guest is `guests/test.nix`, declared as `microvm.vms.test` in `hosts/hp600/microvm.nix`, exposed as `.#test-runner`, and attached to `br0` through a tap named `vm-test`. The host resolves through `192.168.10.1` and nothing depends on the guest.
+See `proposal.md` for motivation and the delta specs for required behavior. The current guest is `guests/test.nix`, declared as `microvm.vms.test` in `hosts/hp1/microvm.nix`, exposed as `.#test-runner`, and attached to `br0` through a tap named `vm-test`. The host resolves through `192.168.10.1` and nothing depends on the guest.
 
 The reference resolver is a working unbound VM on Proxmox at `192.168.10.10`. It forwards the root zone to `1.1.1.1` and `9.9.9.9`, validates DNSSEC with a root trust anchor, allows `192.168.0.0/16`, and redirects `app.d35c.net` to `192.168.10.23`. This change ports that behavior into the guest at `192.168.10.12` without changing which resolver the LAN uses.
 
@@ -87,7 +87,7 @@ The later cutover change decides whether to keep `.12` and repoint clients or mo
 - **Access-control omits localhost** -> include `127.0.0.0/8`; verify `dig @127.0.0.1` inside the guest.
 - **DNSSEC fails because the guest clock is wrong** -> the guest uses NTP and UTC; verify a valid signed name resolves and a broken one returns SERVFAIL.
 - **Root key is the only persistent resolver state** -> it lives on `/var`; wiping `/var` only forces re-bootstrapping.
-- **The rename breaks old references** -> update `flake.nix`, `hosts/hp600/microvm.nix`, README, and specs in the same change; rollback by restoring the previous generation, which reintroduces `microvm@test`.
+- **The rename breaks old references** -> update `flake.nix`, `hosts/hp1/microvm.nix`, README, and specs in the same change; rollback by restoring the previous generation, which reintroduces `microvm@test`.
 - **Forwarding is untestable on a dev machine without an uplink** -> document that `dig @192.168.10.12` needs `br0` to have an uplink; local-zone answers still work without one.
 - **The guest is now a LAN-reachable resolver before cutover** -> access-control limits answers to the LAN, and no client is configured to use it yet.
 

@@ -12,7 +12,7 @@ The repository is currently empty apart from the copied hardware file and OpenSp
 
 **Goals:**
 
-- One flake that builds both the `hp600` host and the inline `test` guest.
+- One flake that builds both the `hp1` host and the inline `test` guest.
 - Preserve everything the installer got right: bootloader, filesystems, swap, user, locale, timezone.
 - Make the first switch as reversible as possible while moving the host to `nixos-unstable`.
 - Keep guest networking entirely inside qemu so the host's LAN configuration stays simple.
@@ -29,16 +29,16 @@ The repository is currently empty apart from the copied hardware file and OpenSp
 
 ### Preserve the installed `configuration.nix` instead of authoring a fresh host config
 
-The repository will contain `hosts/hp600/configuration.nix` copied from `/etc/nixos/configuration.nix`, with `hardware-configuration.nix` beside it and the stock `imports = [ ./hardware-configuration.nix ];` intact. Only targeted edits are made: hostname, disabling NetworkManager, enabling flakes, and trimming desktop services if present.
+The repository will contain `hosts/hp1/configuration.nix` copied from `/etc/nixos/configuration.nix`, with `hardware-configuration.nix` beside it and the stock `imports = [ ./hardware-configuration.nix ];` intact. Only targeted edits are made: hostname, disabling NetworkManager, enabling flakes, and trimming desktop services if present.
 
 This avoids guessing the bootloader and user account, which are the two things that can make a headless machine unreachable. A from-scratch config would be shorter but would replace facts we can instead preserve.
 
-### One flake, two outputs: `hp600` host and `test-runner`
+### One flake, two outputs: `hp1` host and `test-runner`
 
-`flake.nix` pins `nixpkgs` to `nixos-unstable` and sets `microvm.inputs.nixpkgs.follows = "nixpkgs"`. `nixosConfigurations.hp600` imports `microvm.nixosModules.host` and `./hosts/hp600`. `packages.x86_64-linux.test-runner` re-exports the nested guest runner:
+`flake.nix` pins `nixpkgs` to `nixos-unstable` and sets `microvm.inputs.nixpkgs.follows = "nixpkgs"`. `nixosConfigurations.hp1` imports `microvm.nixosModules.host` and `./hosts/hp1`. `packages.x86_64-linux.test-runner` re-exports the nested guest runner:
 
 ```nix
-self.nixosConfigurations.hp600.config.microvm.vms.test.config.config.microvm.declaredRunner
+self.nixosConfigurations.hp1.config.microvm.vms.test.config.config.microvm.declaredRunner
 ```
 
 The double `config` is the shape of the `microvm.vms.<name>.config` option, which contains a full evaluation result. Re-exporting the runner gives a local smoke test without defining a second NixOS configuration.
@@ -99,19 +99,19 @@ The host moves from 26.05 to unstable in the same switch that introduces the sta
 ## Risks / Trade-offs
 
 - **Network stack change can strand a headless host** → have monitor/keyboard attached for the first switch; keep the previous generation in the boot menu; verify `192.168.10.11` is outside the router's DHCP pool.
-- **Interface name could change after a kernel or firmware update** → keep `eno1` pinned in `hosts/hp600/microvm.nix` and re-check `ip -br link` after kernel upgrades.
+- **Interface name could change after a kernel or firmware update** → keep `eno1` pinned in `hosts/hp1/microvm.nix` and re-check `ip -br link` after kernel upgrades.
 - **First switch upgrades the whole system to unstable** → expect a kernel change and reboot; keep `system.stateVersion = "26.05"`; roll back a generation if needed.
 - **Guest is not LAN-reachable** → accepted for Phase 1; use `ssh -J root@192.168.10.11 -p 2222 root@127.0.0.1`; bridge/tap is the next change.
 - **Guest root is immutable** → no in-guest Nix builds; the SSH host key is persisted on `/var`, so only resetting `var.img` changes it (one-time client warning).
-- **Flakes only see git-tracked files when the repository is a git checkout** → copy the tree without `.git`, or `git add -A` before rebuilding, or use `path:.#hp600`.
+- **Flakes only see git-tracked files when the repository is a git checkout** → copy the tree without `.git`, or `git add -A` before rebuilding, or use `path:.#hp1`.
 - **Missing user/key would make the host unreachable** → the user block and authorized keys are an explicit implementation task and must be filled before the first switch.
 - **No secrets in the repo** → only public keys are committed; no passwords or private material.
 
 ## Migration Plan
 
-1. Create the directory structure, move the existing hardware file into `hosts/hp600/`, and add the copied `configuration.nix`.
+1. Create the directory structure, move the existing hardware file into `hosts/hp1/`, and add the copied `configuration.nix`.
 2. Fill in the administrative user and public keys; disable NetworkManager; confirm the bootloader lines and locale/timezone.
 3. On the development machine, build `.#test-runner` and boot the guest to validate the guest configuration against local KVM.
 4. Copy the repository to the host. Ensure flakes are enabled for the first invocation.
-5. Run `nixos-rebuild switch --flake .#hp600`, reboot, and verify host address, SSH, `microvm@test`, guest SSH, and `/var` persistence.
+5. Run `nixos-rebuild switch --flake .#hp1`, reboot, and verify host address, SSH, `microvm@test`, guest SSH, and `/var` persistence.
 6. If host access is lost, select the previous generation in the boot menu, or run `nixos-rebuild --rollback switch` if the host is still reachable.

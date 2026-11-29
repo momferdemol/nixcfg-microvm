@@ -2,7 +2,7 @@
 
 ## 1. Rename the guest to unbound
 
-- [x] 1.1 Move `guests/test.nix` to `guests/unbound.nix`, point `hosts/hp600/microvm.nix` at `microvm.vms.unbound`, and rename the tap drop-in to `microvm-tap-interfaces@unbound`; verify no stale `vms.test`, `microvm@test`, `microvm-tap-interfaces@test`, `vm-test`, or `test-runner` references remain outside `openspec/changes/archive` with `grep -rn`.
+- [x] 1.1 Move `guests/test.nix` to `guests/unbound.nix`, point `hosts/hp1/microvm.nix` at `microvm.vms.unbound`, and rename the tap drop-in to `microvm-tap-interfaces@unbound`; verify no stale `vms.test`, `microvm@test`, `microvm-tap-interfaces@test`, `vm-test`, or `test-runner` references remain outside `openspec/changes/archive` with `grep -rn`.
 - [x] 1.2 Change the guest hostname to `unbound`, the tap `id` to `vm-unbound`, and the `microvm.binScripts.tap-up` bridge attach to `vm-unbound`; verify with `nix eval` that the guest hostname and interface id are `unbound` and `vm-unbound`.
 - [x] 1.3 Rename the flake output `.#test-runner` to `.#unbound-runner` and update README references to the guest and runner; verify `nix eval .#packages.x86_64-linux.unbound-runner.drvPath` succeeds and the old attribute no longer evaluates.
 

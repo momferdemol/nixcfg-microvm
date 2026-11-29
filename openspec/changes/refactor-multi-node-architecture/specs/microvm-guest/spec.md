@@ -6,7 +6,7 @@
 A guest definition SHALL be instantiable on any site node by supplying only the site plan, the guest's site entry, and a tap name; it SHALL NOT import a node-specific file or reference the site bridge or node address.
 
 #### Scenario: Same guest on two nodes
-- **WHEN** the same guest definition is instantiated under hp600 and hp601 with different site entries
+- **WHEN** the same guest definition is instantiated under hp1 and hp2 with different site entries
 - **THEN** each evaluation produces a guest with that node's assigned address and MAC and neither evaluation references the other node
 
 #### Scenario: Guest does not know the bridge
@@ -56,8 +56,8 @@ The flake SHALL expose a buildable runner package named `<node>-<guest>-runner` 
 - **THEN** the guest boots with that node's site data and address
 
 #### Scenario: Same guest definition on another node
-- **WHEN** the same guest is declared under hp601 with its own site entry and hp601's hardware file is present
-- **THEN** `.#hp601-<guest>-runner` builds with hp601's address and MAC
+- **WHEN** the same guest is declared under hp2 with its own site entry and hp2's hardware file is present
+- **THEN** `.#hp2-<guest>-runner` builds with hp2's address and MAC
 
 ## REMOVED Requirements
 

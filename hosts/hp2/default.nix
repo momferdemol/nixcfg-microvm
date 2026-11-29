@@ -4,7 +4,7 @@
     ./hardware-configuration.nix
   ];
 
-  # roles.dns is intentionally disabled on hp601 for now. To serve DNS from
+  # roles.dns is intentionally disabled on hp2 for now. To serve DNS from
   # this node later, import ../../roles/dns.nix and enable roles.dns with
   # interfaces = [ "127.0.0.1" site.hosts.${nodeName}.address ].
 

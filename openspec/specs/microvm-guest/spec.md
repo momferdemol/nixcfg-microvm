@@ -65,11 +65,11 @@ The guest SHALL store its SSH server host key under `/var` so that restarts pres
 - **THEN** the guest presents the same fingerprint
 
 ### Requirement: Portable guest runner
-The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp600 host, when that machine provides a bridge named `br0` and the runner's `tap-up` script is run before `microvm-run`.
+The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp1 host, when that machine provides a bridge named `br0` and the runner's `tap-up` script is run before `microvm-run`.
 
 #### Scenario: Build and boot off-host
 - **WHEN** `nix build .#unbound-runner` is run on another Linux machine, a `br0` bridge exists, `tap-up` is run, and the resulting runner is started
-- **THEN** the guest boots with the same configuration and LAN address used on hp600
+- **THEN** the guest boots with the same configuration and LAN address used on hp1
 
 ### Requirement: Unbound DNS service
 The guest SHALL run unbound on `192.168.10.12:53` and `127.0.0.1:53`, accept DNS over TCP and UDP from `192.168.10.0/24` and localhost, forward the root zone to `1.1.1.1` and `9.9.9.9`, and validate DNSSEC.
