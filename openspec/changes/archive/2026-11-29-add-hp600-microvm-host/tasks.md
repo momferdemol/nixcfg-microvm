@@ -30,11 +30,11 @@
 
 ## 5. First host deployment and integration
 
-- [ ] 5.1 Copy the repository, including `flake.lock`, to the HP, place `configuration.nix` and `hardware-configuration.nix` in `hosts/hp600/`, and confirm `nix flake show` (or `nix eval`) resolves `.#hp600` on the host.
-- [ ] 5.2 With console access available, run `nixos-rebuild switch --flake .#hp600`, reboot, and verify the host boots the new generation at `192.168.10.11`, reaches the gateway, resolves DNS, and accepts administrative SSH.
-- [ ] 5.3 Verify `microvm@test` is active after boot, the guest is reachable with `ssh -p 2222 root@127.0.0.1` on the host, and password authentication is refused.
-- [ ] 5.4 Reboot the host and verify the guest starts automatically and a file created under `/var` before the reboot is still present.
-- [ ] 5.5 Confirm the previous NixOS generation is listed by `nixos-rebuild list-generations` and remains selectable from the systemd-boot menu.
+- [x] 5.1 Copy the repository, including `flake.lock`, to the HP, place `configuration.nix` and `hardware-configuration.nix` in `hosts/hp600/`, and confirm `nix flake show` (or `nix eval`) resolves `.#hp600` on the host.
+- [x] 5.2 With console access available, run `nixos-rebuild switch --flake .#hp600`, reboot, and verify the host boots the new generation at `192.168.10.11`, reaches the gateway, resolves DNS, and accepts administrative SSH.
+- [x] 5.3 Verify `microvm@test` is active after boot, the guest is reachable with `ssh -p 2222 root@127.0.0.1` on the host, and password authentication is refused.
+- [x] 5.4 Reboot the host and verify the guest starts automatically and a file created under `/var` before the reboot is still present.
+- [x] 5.5 Confirm the previous NixOS generation is listed by `nixos-rebuild list-generations` and remains selectable from the systemd-boot menu.
 
 ## Workflow follow-up
 
