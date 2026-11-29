@@ -23,10 +23,10 @@
 
 - [x] 4.1 Confirm `192.168.10.12` is outside the router's DHCP pool and no other device answers there before deployment. Verify with a ping/ARP check from the current LAN.
 - [x] 4.2 Build the host configuration before switching and confirm the new host and runner evaluate without `forwardPorts` assertions. Verify with `nix build` for the hp600 toplevel and `.#test-runner`.
-- [ ] 4.3 Switch the host with console access, then verify `br0` carries `192.168.10.11/24`, `eno1` has `br0` as master with no IPv4 address, and the default route and DNS use `192.168.10.1`.
-- [ ] 4.4 Verify `microvm-tap-interfaces@test` completed before `microvm@test`, the `vm-test` tap is up and attached to `br0`, and the guest answers at `192.168.10.12`. Check with `systemctl status`, `ip -d link show vm-test`, and `ping 192.168.10.12`.
-- [ ] 4.5 Verify key-based root SSH works at `192.168.10.12:22` from the host and another LAN machine, password authentication is refused, and outbound TCP from the guest succeeds. Verify with `ssh`, an explicit password-auth attempt, and a public TCP connection.
-- [ ] 4.6 Verify persistence and identity survive a guest restart: a file under `/var` remains, a file under `/root` disappears, and the SSH host fingerprint is unchanged. Verify by restarting `microvm@test` and rechecking all three.
+- [x] 4.3 Switch the host with console access, then verify `br0` carries `192.168.10.11/24`, `eno1` has `br0` as master with no IPv4 address, and the default route and DNS use `192.168.10.1`.
+- [x] 4.4 Verify `microvm-tap-interfaces@test` completed before `microvm@test`, the `vm-test` tap is up and attached to `br0`, and the guest answers at `192.168.10.12`. Check with `systemctl status`, `ip -d link show vm-test`, and `ping 192.168.10.12`.
+- [x] 4.5 Verify key-based root SSH works at `192.168.10.12:22` from the host and another LAN machine, password authentication is refused, and outbound TCP from the guest succeeds. Verify with `ssh`, an explicit password-auth attempt, and a public TCP connection.
+- [x] 4.6 Verify persistence and identity survive a guest restart: a file under `/var` remains, a file under `/root` disappears, and the SSH host fingerprint is unchanged. Verify by restarting `microvm@test` and rechecking all three.
 
 ## Workflow follow-up
 

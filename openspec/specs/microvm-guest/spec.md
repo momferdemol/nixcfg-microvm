@@ -13,22 +13,30 @@ The test guest SHALL boot with 2 virtual CPUs and 1024 MB of RAM as declared in 
 - **WHEN** a root shell in the guest runs `nproc` and `free -m`
 - **THEN** it reports 2 CPUs and approximately 1024 MB of memory
 
-### Requirement: User-mode networking
-The guest SHALL obtain its network configuration by DHCP over qemu user-mode networking and SHALL have outbound TCP connectivity.
+### Requirement: LAN network membership
+The guest SHALL configure `eth0` with static `192.168.10.12/24`, use `192.168.10.1` as default gateway and DNS resolver, keep DHCP disabled, and have outbound TCP connectivity through the LAN.
 
-#### Scenario: Guest receives a slirp lease
+#### Scenario: Guest receives its static address
 - **WHEN** the guest finishes booting
-- **THEN** its interface has address `10.0.2.15/24` and can reach a public TCP endpoint
+- **THEN** `eth0` has `192.168.10.12/24` and the default route points at `192.168.10.1`
 
-### Requirement: SSH through the host
-The guest SHALL run sshd, SHALL accept only public-key authentication for root, and SHALL be reachable on host loopback port `2222`.
+#### Scenario: Guest reaches the internet
+- **WHEN** a root shell in the guest opens a TCP connection to a public endpoint
+- **THEN** the connection succeeds through the LAN gateway
 
-#### Scenario: Key-based login through the forward
-- **WHEN** an operator runs `ssh -p 2222 root@127.0.0.1` on the host with the authorized key
+#### Scenario: Address does not depend on DHCP
+- **WHEN** the guest has been up longer than a DHCP lease would take
+- **THEN** `eth0` still carries `192.168.10.12/24`
+
+### Requirement: Direct LAN SSH
+The guest SHALL run sshd, SHALL accept only public-key authentication for root, and SHALL be reachable at `192.168.10.12:22` from the host and other machines on `192.168.10.0/24`.
+
+#### Scenario: Key-based login over the LAN
+- **WHEN** an operator runs `ssh root@192.168.10.12` from the host or another LAN machine with the authorized key
 - **THEN** the guest grants a root shell
 
 #### Scenario: Password authentication is refused
-- **WHEN** a client attempts SSH password authentication
+- **WHEN** a client attempts SSH password authentication against `192.168.10.12:22`
 - **THEN** the guest refuses the method
 
 ### Requirement: First-boot serial console
@@ -57,8 +65,8 @@ The guest SHALL store its SSH server host key under `/var` so that restarts pres
 - **THEN** the guest presents the same fingerprint
 
 ### Requirement: Portable guest runner
-The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp600 host.
+The flake SHALL expose the guest runner as a buildable package so the same guest configuration can be booted on another x86_64 Linux machine with KVM, without the hp600 host, when that machine provides a bridge named `br0` and the runner's `tap-up` script is run before `microvm-run`.
 
 #### Scenario: Build and boot off-host
-- **WHEN** `nix build .#test-runner` is run on another Linux machine and the resulting runner is started
-- **THEN** the guest boots with the same configuration used on hp600
+- **WHEN** `nix build .#test-runner` is run on another Linux machine, a `br0` bridge exists, `tap-up` is run, and the resulting runner is started
+- **THEN** the guest boots with the same configuration and LAN address used on hp600
