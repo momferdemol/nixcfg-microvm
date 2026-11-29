@@ -55,6 +55,8 @@
   # List packages installed in system profile.
   # Use https://search.nixos.org/ to search for packages (and options).
   environment.systemPackages = with pkgs; [
+    dig
+    fastfetch
     git
     htop
   ];
