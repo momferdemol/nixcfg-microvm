@@ -37,7 +37,13 @@ the guest maps under both hosts empty.
   prefixLength = 24;
   gateway = "192.168.10.1";
   bridge = "br0";
-  app = "192.168.10.23";
+  app = "192.168.10.12";
+  dev = "192.168.10.17";
+
+  nas = "192.168.10.14";
+  shares = {
+    video = "/mnt/media/video";
+  };
 
   hosts = {
     hp1 = { address = "192.168.10.11"; uplink = "eno1"; guests = { }; };
@@ -48,8 +54,9 @@ the guest maps under both hosts empty.
 
 Both nodes share one L2 segment, so host addresses must be unique. Guests take
 their address from the LAN's DHCP service, so guest addresses are not part of
-this plan.
-The flake passes this attrset and the node name to every host as `specialArgs`.
+this plan. `nas` is the LAN NFS server and `shares` maps an export name to the
+path it publishes. The flake passes this attrset and the node name to every host
+as `specialArgs`.
 
 ## What is configured
 
@@ -91,6 +98,49 @@ The host and LAN clients still resolve through `192.168.10.1`. The role sets
 prepend `127.0.0.1` to `networking.nameservers`; the cutover is a separate
 change. This replaces the old `unbound` guest at `192.168.10.12`, which is
 retired in the new generation.
+
+### Fileshare role
+
+`roles/fileshare.nix` mounts read-only NFS exports from the LAN NAS. It is
+host-agnostic, so a host and a guest import the same file; guests already receive
+`site` through `specialArgs`, so both read the server and export from the site
+plan:
+
+```nix
+{
+  imports = [ ../../roles/fileshare.nix ];
+
+  roles.fileshare = {
+    enable = true;
+    mounts = [
+      {
+        server = site.nas;
+        export = site.shares.video;
+        mountPoint = "/mnt/video";
+      }
+    ];
+  };
+}
+```
+
+Each entry takes `server`, `export`, `mountPoint`, and optional `extraOptions`.
+The role emits one `fileSystems` entry per mount with a shared policy: NFSv4
+(`nfsvers=4.1`), read-only, `noatime`, and an on-demand automount with a
+300-second idle timeout and a 15-second mount timeout. Nothing mounts at boot, so
+a powered-off NAS does not delay a host or guest and leaves no failed unit; the
+first access mounts the share, and a later access remounts it after an idle
+release. `extraOptions` appends to the policy but cannot replace it.
+
+The NAS serves NFSv4 only, so a consumer needs no rpcbind, no `rpc.statd`, and no
+inbound firewall ports; the kernel NFS client module follows from the mount
+entry. NFSv4 also has no mountd discovery: `showmount -e` does not list the
+exports, so verify a share by mounting it and reading a file as the consuming
+user.
+
+No consumer enables the role yet. The first intended consumer is a media-server
+guest that has not been declared; hp1 has no host use for `video`. The site
+publishes one share (`video`); `audio` and `files` join `shares` when those
+exports exist, and each consumer then mounts the share it needs.
 
 ### Guest framework
 

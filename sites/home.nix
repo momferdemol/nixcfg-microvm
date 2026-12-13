@@ -9,6 +9,13 @@
   app = "192.168.10.12";
   dev = "192.168.10.17";
 
+  # LAN NFS server and the exports it publishes. A consumer references an
+  # export by name so the server and path live in one place.
+  nas = "192.168.10.14";
+  shares = {
+    video = "/mnt/media/video";
+  };
+
   hosts = {
     hp1 = {
       address = "192.168.10.11";
