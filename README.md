@@ -14,7 +14,7 @@ deployed. The guest inventory starts empty. Flake outputs:
 ```
 flake.nix                 # inputs + hostDefs + generated guest runners
 flake.lock                # pinned nixpkgs and microvm.nix
-sites/home.nix            # shared LAN, node, and guest address plan
+sites/home.nix            # shared LAN and static host address plan
 lib/keys.nix              # administrative public keys for hosts and guests
 hosts/hp1/              # hp1 hardware and node-specific configuration
 hosts/hp2/              # hp2 hardware and node-specific configuration
@@ -24,12 +24,12 @@ guests/                   # guest definitions, one directory per guest
 roles/dns.nix             # node-local DNS role
 ```
 
-The site plan assigns hp1 `192.168.10.11`, hp2 `192.168.10.13`, and leaves
+The site plan assigns hp1 `192.168.10.11`, hp2 `192.168.10.16`, and leaves
 the guest maps under both hosts empty.
 
 ## Site plan
 
-`sites/home.nix` is the single source of LAN and address facts:
+`sites/home.nix` is the single source of LAN facts and static host addresses:
 
 ```nix
 {
@@ -41,12 +41,14 @@ the guest maps under both hosts empty.
 
   hosts = {
     hp1 = { address = "192.168.10.11"; uplink = "eno1"; guests = { }; };
-    hp2 = { address = "192.168.10.13"; uplink = "eno1"; guests = { }; };
+    hp2 = { address = "192.168.10.16"; uplink = "eno1"; guests = { }; };
   };
 }
 ```
 
-Both nodes share one L2 segment, so host and guest addresses must be unique.
+Both nodes share one L2 segment, so host addresses must be unique. Guests take
+their address from the LAN's DHCP service, so guest addresses are not part of
+this plan.
 The flake passes this attrset and the node name to every host as `specialArgs`.
 
 ## What is configured
@@ -94,16 +96,16 @@ retired in the new generation.
 
 `modules/guest/` provides a host-agnostic envelope: key-only root SSH with the
 host key under `/var/lib/ssh/`, serial root autologin, `dig` and `fastfetch`,
-firewall port 22, and a static `eth0` derived from the guest's site entry. A
-guest imports `../../modules/guest` and sets microvm resources and
-`system.stateVersion`.
+firewall port 22, and an `eth0` configured by DHCP. A guest imports
+`../../modules/guest` and sets microvm resources and `system.stateVersion`.
 
-Declare a guest under a node in `sites/home.nix` with an `address` and `mac`;
-the optional `tap` defaults to `vm-<name>`. The guest never references `br0` or
-a node-specific file. Each declared guest produces
-`.#<node>-<guest>-runner`. The inventory is empty, so no `microvm.vms` entry
-and no runner package exists yet. See `guests/README.md` for the full contract
-and the `guests/<name>/default.nix` convention.
+Declare a guest under a node in `sites/home.nix` with a `mac`; the optional
+`tap` defaults to `vm-<name>`. The guest takes its address, default route, and
+DNS servers from the LAN's DHCP service and never references `br0` or a
+node-specific file. Each declared guest produces `.#<node>-<guest>-runner`.
+The inventory is empty, so no `microvm.vms` entry and no runner package exists
+yet. See `guests/README.md` for the full contract and the
+`guests/<name>/default.nix` convention.
 
 ## Before the first hp1 switch
 
@@ -219,9 +221,12 @@ runner package. Add the first guest when a workload exists:
 
 1. Create `guests/<name>/default.nix` importing `../../modules/guest` and
    setting microvm resources and `system.stateVersion`.
-2. Add `<name>` under `hosts.hp1.guests` in `sites/home.nix` with an
-   `address`, `mac`, and optionally a `tap`.
+2. Add `<name>` under `hosts.hp1.guests` in `sites/home.nix` with a `mac` and
+   optionally a `tap`; the guest gets its address, default route, and DNS from
+   the LAN's DHCP service.
 3. Build or run `.#hp1-<name>-runner`.
+4. Read the lease from the guest (`ip -br addr show eth0`) or the DHCP server to
+   learn the guest's address.
 
 The same guest definition can be declared under hp2 with a different site
 entry and becomes `.#hp2-<name>-runner`. `guests/README.md` documents the
@@ -240,7 +245,7 @@ After the hardware file exists, the only remaining deployment action is:
 sudo nixos-rebuild switch --flake .#hp2 --option experimental-features 'nix-command flakes'
 ```
 
-hp2 uses `192.168.10.13` and its own uplink from the site plan. The DNS role
+hp2 uses `192.168.10.16` and its own uplink from the site plan. The DNS role
 is disabled there. To serve DNS from hp2 later, add the equivalent
 `roles.dns` block from `hosts/hp1/default.nix` with
 `interfaces = [ "127.0.0.1" site.hosts.${nodeName}.address ]`; the site entry
@@ -270,6 +275,8 @@ not delete it, so rollback can reuse the guest and its SSH host key.
   `192.168.10.1` until a separate cutover.
 - The guest inventory is empty. The guest framework is scaffolded and
   exercised by the site entry and `guests/<name>/default.nix` contract.
+- Guests depend on the LAN's DHCP service for an address, default route, and
+  DNS; no guest address is recorded in this repository.
 - There is no in-guest Nix: a future guest has no writable store overlay and no
   host `/nix/store` share.
 - `/var` is the only persistent guest path. Sharing `/nix/store` with a guest

@@ -1,6 +1,5 @@
 {
   guest,
-  site,
   tap,
   ...
 }:
@@ -17,16 +16,7 @@
   ];
 
   networking.hostName = guest.name;
-  networking.useDHCP = false;
-  networking.interfaces.eth0.ipv4.addresses = [
-    {
-      address = guest.address;
-      prefixLength = site.prefixLength;
-    }
-  ];
-  networking.defaultGateway = {
-    address = site.gateway;
-    interface = "eth0";
-  };
-  networking.nameservers = [ site.gateway ];
+
+  # Address, default route, and DNS come from the LAN DHCP lease.
+  networking.useDHCP = true;
 }

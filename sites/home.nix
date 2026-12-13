@@ -1,6 +1,7 @@
 {
-  # Shared LAN facts for every node and guest in this site. Host and guest
-  # addresses must be unique because both nodes share one L2 segment.
+  # Shared LAN facts for every node and guest in this site. Host addresses
+  # must be unique because both nodes share one L2 segment. Guests obtain their
+  # address from the LAN DHCP service; a guest entry pins only its MAC and tap.
   lan = "192.168.10.0/24";
   prefixLength = 24;
   gateway = "192.168.10.1";

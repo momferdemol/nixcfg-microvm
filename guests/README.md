@@ -15,7 +15,7 @@ guests/<name>/default.nix
 The definition is a NixOS module that:
 
 - imports `../../modules/guest`, which provides the key-only SSH policy, serial
-  console autologin, guest packages, and the static LAN interface;
+  console autologin, guest packages, and the DHCP-configured LAN interface;
 - sets microvm resources such as `microvm.hypervisor`, `vcpu`, `mem`, and any
   persistent volumes;
 - sets `system.stateVersion`;
@@ -50,16 +50,36 @@ Declare the guest under the node that should run it in `sites/home.nix`:
 
 ```nix
 hosts.hp1.guests.example = {
-  address = "192.168.10.21";
   mac = "02:00:00:00:00:21";
   # tap = "vm-example";  # optional; defaults to vm-<name>
 };
 ```
 
-The entry must provide a unique `address` and `mac`. The host passes it to the
-guest as `guest`; `modules/guest/lan.nix` configures `eth0` with that address,
-the site prefix, gateway, and DNS, and declares the tap. The host appends the
-bridge attachment to `tap-up`, so the guest module stays free of `br0`.
+The entry must provide a unique `mac`; `tap` is optional and defaults to
+`vm-<name>`. The host passes the entry to the guest as `guest`;
+`modules/guest/lan.nix` declares the tap with that MAC and configures `eth0`
+with DHCP. The guest obtains its address, default route, and DNS servers from
+the LAN's DHCP service, so no address is recorded in this repository. The host
+appends the bridge attachment to `tap-up`, so the guest module stays free of
+`br0`.
+
+The MAC is the guest's lease identity: a restarted guest presents the same MAC
+and can receive the same lease. To pin a guest's address, reserve a lease for
+that MAC on the DHCP server rather than adding an address to the site plan.
+
+## Address verification
+
+Because the address comes from a lease, find it from the guest console or the
+DHCP server rather than from the repository. With serial autologin:
+
+```bash
+ip -br addr show eth0
+ip route show default
+cat /etc/resolv.conf
+```
+
+The `eth0` address, default route, and nameservers must match the lease the
+DHCP server handed out for the guest's MAC.
 
 ## Runner package
 
@@ -75,7 +95,7 @@ For example, after declaring `example` under `hp1`:
 nix build .#hp1-example-runner
 ```
 
-The runner embeds the node's site data and the guest's address and MAC, so the
+The runner embeds the node's site data and the guest's MAC and tap, so the
 same guest definition declared under `hp2` builds
 `.#hp2-example-runner` with hp2's site entry. The guest inventory currently
 starts empty, so no runner package exists until the first guest is declared.
