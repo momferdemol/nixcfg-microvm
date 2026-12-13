@@ -3,7 +3,7 @@
 ## Hardware
 
 - i5-10500T processor
-- 32MB of DDR4 memory
+- 32GB of DDR4 memory
 - 1TB NVME SSD
 - 1 Gigabit LAN port
 
