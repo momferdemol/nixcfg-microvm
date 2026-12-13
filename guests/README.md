@@ -56,7 +56,17 @@ hosts.hp1.guests.example = {
 ```
 
 The entry must provide a unique `mac`; `tap` is optional and defaults to
-`vm-<name>`. The host passes the entry to the guest as `guest`;
+`vm-<name>`. Site validation enforces these rules at evaluation time:
+
+- `mac` is required, uses six colon-separated hexadecimal octets, and is unique
+  across every host in the site.
+- The effective tap, explicit or the `vm-<name>` default, is 1 to 15
+  characters, uses only letters, digits, `_`, `-`, or `.`, is unique among the
+  guests on its host, and does not equal the site bridge or that host's uplink.
+- The guest name is a valid DNS hostname label: 1 to 63 lowercase letters,
+  digits, or hyphens, starting and ending with an alphanumeric character.
+
+The host passes the entry to the guest as `guest`;
 `modules/guest/lan.nix` declares the tap with that MAC and configures `eth0`
 with DHCP. The guest obtains its address, default route, and DNS servers from
 the LAN's DHCP service, so no address is recorded in this repository. The host

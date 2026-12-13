@@ -11,6 +11,8 @@ shared modules and roles.
   LAN facts, host addresses, shares, and the guest inventory.
 - [Declarative microVM guests](docs/feature/microvm-guests.md) — host-agnostic
   guest definitions with per-node runner packages.
+- [Site validation](docs/feature/site-validation.md) — fail-fast checks for
+  guest MACs, taps, and hostnames.
 - [Host baseline](docs/feature/host-baseline.md) — common boot, kernel,
   account, SSH, and package policy for every node.
 - [Bridged host networking](docs/feature/bridged-host-network.md) — a

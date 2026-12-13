@@ -18,7 +18,10 @@
       ...
     }:
     let
-      site = import ./sites/home.nix;
+      site = import ./lib/site-validation.nix {
+        lib = nixpkgs.lib;
+        site = import ./sites/home.nix;
+      };
 
       hostDefs = {
         hp1 = { };
