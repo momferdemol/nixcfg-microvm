@@ -21,6 +21,8 @@ shared modules and roles.
   automounted exports with one shared policy.
 - [Guest baseline](docs/feature/guest-baseline.md) — the host-agnostic guest
   envelope.
+- [Jellyfin media guest](docs/feature/jellyfin-guest.md) — a software-transcoding
+  media server with a read-only NFS library.
 - [Key-only administrative access](docs/feature/administrative-access.md) — one
   public key list for hosts and guests.
 

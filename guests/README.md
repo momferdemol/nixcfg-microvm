@@ -35,7 +35,7 @@ Example skeleton:
       {
         mountPoint = "/var";
         image = "var.img";
-        size = 64;
+        size = 65536; # volume size in MiB (64 GiB)
       }
     ];
   };
@@ -97,5 +97,5 @@ nix build .#hp1-example-runner
 
 The runner embeds the node's site data and the guest's MAC and tap, so the
 same guest definition declared under `hp2` builds
-`.#hp2-example-runner` with hp2's site entry. The guest inventory currently
-starts empty, so no runner package exists until the first guest is declared.
+`.#hp2-example-runner` with hp2's site entry. The `jellyfin` guest is declared
+under `hp1`, so `nix build .#hp1-jellyfin-runner` builds its runner.

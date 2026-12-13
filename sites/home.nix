@@ -20,7 +20,11 @@
     hp1 = {
       address = "192.168.10.11";
       uplink = "eno1";
-      guests = { };
+      guests = {
+        jellyfin = {
+          mac = "02:00:00:00:11:01";
+        };
+      };
     };
 
     hp2 = {

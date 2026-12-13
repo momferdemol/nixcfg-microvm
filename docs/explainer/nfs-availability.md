@@ -42,9 +42,10 @@ change to the model happens in one file. Consumers still choose which export to
 mount and where, because that is genuinely local: a media server and a
 workstation want different shares at different paths.
 
-## Why no consumer exists yet
+## The first consumer
 
-The role is a capability, not an active mount. A share that is declared but not
-consumed has no runtime effect. The first consumer should appear when a
-workload actually needs the data, so the repository does not carry mounts that
-exist only to demonstrate the role.
+The role stays a capability: it does nothing until a consumer declares a mount.
+The Jellyfin guest is the first consumer, mounting the `video` share read-only
+at `/mnt/video`. That mount follows the same availability model, so Jellyfin
+starts and boots without the NAS, and generated state is kept on the guest's
+`/var` volume rather than written to the share.
