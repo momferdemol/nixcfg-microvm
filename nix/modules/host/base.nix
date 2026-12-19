@@ -21,7 +21,7 @@
   # Use latest kernel.
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
-  # Activates the Intel microcode update line in hardware-configuration.nix.
+  # Activates the CPU microcode update line in hardware-configuration.nix.
   hardware.enableRedistributableFirmware = true;
 
   networking.hostName = nodeName;

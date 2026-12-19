@@ -4,7 +4,7 @@
 
 - AMD Ryzen 5 5600G (6-cores, 12-threads)
 - 32GB of DDR4 memory
-- ASUS TUF B5500-PLUS motherboard
+- ASUS TUF B550-PLUS motherboard
 - Corsair RM650e 2025 PSU
 - 4TB NVME SSD
 - 1 Gigabit LAN port

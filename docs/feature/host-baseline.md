@@ -5,7 +5,7 @@
 Every node imports `nix/modules/host`, which applies a common policy:
 
 - systemd-boot with a ten-generation limit and EFI variables enabled.
-- `linuxPackages_latest`, redistributable firmware, and Intel microcode
+- `linuxPackages_latest`, redistributable firmware, and CPU microcode
   activation through the hardware file.
 - Nix flakes and `nix-command`.
 - Hostname taken from `nodeName`.

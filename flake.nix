@@ -1,5 +1,5 @@
 {
-  description = "NixOS hosts hp1 and hp2 with declarative microvm guests";
+  description = "NixOS hosts with declarative microvm guests";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -29,6 +29,7 @@
       hostDefs = {
         hp1 = { };
         hp2 = { };
+        tuf = { };
       };
 
       mkHost =

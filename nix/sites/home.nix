@@ -19,7 +19,7 @@ let
 in
 {
   # Shared LAN facts for every node and guest in this site. Host addresses
-  # must be unique because both nodes share one L2 segment. Guests default to
+  # must be unique because all hosts share one L2 segment. Guests default to
   # DHCP and pin their MAC and tap; an optional fixed `address` opts a guest
   # into static IPv4 configuration from the site prefix, gateway, and DNS.
   lan = "192.168.10.0/24";
@@ -61,10 +61,11 @@ in
         };
       };
     };
+    
     tuf = {
       address = "192.168.10.13";
-      uplink = "eno1";
-      };
+      uplink = "enp4s0";
+      guests = { };
     };
   };
 }
