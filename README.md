@@ -25,6 +25,8 @@ shared modules and roles.
   envelope.
 - [Jellyfin media guest](docs/feature/jellyfin-guest.md) — a software-transcoding
   media server with a read-only NFS library.
+- [FreshRSS guest](docs/feature/freshrss-guest.md) — an RSS reader on TCP 5000
+  with SQLite state and agenix-backed form login.
 - [Edge proxy](docs/feature/edge-proxy.md) — a two-node HA reverse proxy and
   DNS entry point for `app.d35c.net` with wildcard TLS and a floating VIP.
 - [Key-only administrative access](docs/feature/administrative-access.md) — one

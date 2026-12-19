@@ -12,6 +12,9 @@ Nix store.
   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION=eu-west-1`. The
   committed file currently contains clearly marked placeholder values that must
   be replaced with deployment-supplied credentials before final deployment.
+- `nix/secrets/freshrss-password.age` — age-encrypted FreshRSS password for the
+  default `freshrss` user, encrypted to the administrative key and the FreshRSS
+  guest's SSH host public key in `nix/secrets/agenix-rules.nix`.
 - `nix/lib/keys.nix` — administrative SSH public keys; the first key is the
   initial recipient in `nix/secrets/agenix-rules.nix`.
 - `nix/guests/proxy/default.nix` — declares `age.secrets."route53.env"` from
@@ -19,6 +22,11 @@ Nix store.
   `/var/lib/ssh/ssh_host_ed25519_key`, mode `0400`, owner `root`, and points
   `services.caddy.environmentFile` at the decrypted
   `/run/agenix/route53.env`.
+- `nix/guests/freshrss/default.nix` — declares
+  `age.secrets."freshrss-password"` from `../../secrets/freshrss-password.age`
+  with identity `/var/lib/ssh/ssh_host_ed25519_key`, mode `0400`, owner
+  `freshrss`, and points `services.freshrss.passwordFile` at the decrypted
+  `/run/agenix/freshrss-password`.
 
 Agenix decrypts the file at activation into `/run/agenix/route53.env` on the
 tmpfs secrets mount. Systemd reads the environment file as the service manager
@@ -124,6 +132,37 @@ hosted zones are granted. The setup does not require an `AWS_HOSTED_ZONE_ID`
 variable because the provider discovers the hosted zone with those list
 permissions. Store the access key ID and secret only in the encrypted
 `nix/secrets/route53.env.age`, with `AWS_REGION=eu-west-1`.
+
+## FreshRSS password secret
+
+`nix/secrets/freshrss-password.age` holds only the FreshRSS default user's
+password (its username `freshrss` is non-secret configuration in the guest
+definition). FreshRSS requires at least 7 characters. Its recipients are the
+administrative keys plus the FreshRSS guest's SSH host public key from
+`/var/lib/ssh/ssh_host_ed25519_key.pub`.
+
+The guest host key is created on first boot on the persistent `/var` volume, so
+the initial deployment is two-stage:
+
+1. Boot the FreshRSS guest once without the secret wiring (or with a baseline
+   guest definition), then collect `/var/lib/ssh/ssh_host_ed25519_key.pub` from
+   the guest.
+2. Add the public key to `nix/secrets/agenix-rules.nix`, create the encrypted
+   password file from `nix/secrets/`, and enable the full guest configuration:
+
+   ```bash
+   cd nix/secrets
+   printf '%s\n' '<freshrss-password>' |
+     nix run github:ryantm/agenix -- -e freshrss-password.age
+   ```
+
+3. Redeploy `hp1` and verify `ls -l /run/agenix/freshrss-password` shows mode
+   `-r--------`, owner `freshrss`, and that `freshrss-config.service` succeeds.
+
+To rotate the password, repeat the `printf ... | nix run ... -e` command with
+the new value, redeploy `hp1`, and restart the guest if `freshrss-config` does
+not rerun. If the guest `/var` volume is replaced, collect its new public key,
+update the recipient in `agenix-rules.nix`, re-encrypt the secret, and redeploy.
 
 ## Rekeying and rotation
 

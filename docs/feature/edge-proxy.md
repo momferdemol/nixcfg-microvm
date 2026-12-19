@@ -8,7 +8,10 @@ The site plan owns one `site.app` definition in `nix/sites/home.nix` with:
 - VIP `192.168.10.16`;
 - proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19`
   for hp2, with VRRP priorities 150 and 100;
-- the named Jellyfin upstream `192.168.10.23:8096`.
+- the named upstream map `site.app.upstreams`, containing the Jellyfin
+  endpoint `192.168.10.23:8096` and the FreshRSS endpoint on TCP 5000 of the
+  FreshRSS guest's reserved DHCP address (added after the guest's first
+  deployment).
 
 Both hosts derive their local DNS zone from this entry through
 `nix/modules/host/app-dns.nix`. Each unbound instance listens on localhost and its
@@ -56,9 +59,9 @@ the VIP and sends gratuitous ARP on transition, so clients keep using
 this is acceptable only on the trusted site LAN.
 
 When hp1 is unavailable, hp2 keeps serving DNS and the edge, but the Jellyfin
-upstream on hp1 is unreachable, so `jellyfin.app.d35c.net` returns an upstream
-error until hp1 returns. When hp2 is unavailable, hp1 continues to serve DNS,
-the edge, and Jellyfin.
+and FreshRSS upstreams on hp1 are unreachable, so their names return upstream
+errors until hp1 returns. When hp2 is unavailable, hp1 continues to serve DNS,
+the edge, Jellyfin, and FreshRSS.
 
 ## Wildcard TLS
 
@@ -83,15 +86,22 @@ response by the explicit `http://*.app.d35c.net` block.
 
 ## Route table
 
-Inside `https://*.app.d35c.net`:
+Inside `https://*.app.d35c.net`, the proxy guest generates one host matcher and
+`reverse_proxy` handler per entry in `site.app.upstreams`:
 
 | Host | Action |
 | --- | --- |
 | `jellyfin.app.d35c.net` | `reverse_proxy` to `site.app.upstreams.jellyfin` (`192.168.10.23:8096`) |
+| `freshrss.app.d35c.net` | `reverse_proxy` to `site.app.upstreams.freshrss` (`192.168.10.24:5000`) |
 | Any other `*.app.d35c.net` host | `respond "Not found" 404`; never forwarded |
 
-Future services add a host matcher to the same wildcard block without a new
-certificate.
+The matcher identifier is derived from the upstream name with an `upstream_`
+prefix and hyphens replaced by underscores, so it cannot collide with a
+Caddyfile keyword. Future services add an entry to `site.app.upstreams` and
+get a route without editing the proxy guest definition or requesting a new
+certificate. The FreshRSS entry is added after its first deployment reveals the
+DHCP lease address; see
+[the FreshRSS guest](freshrss-guest.md#two-stage-dhcp-rollout).
 
 ## Secrets, bootstrap, and rotation
 
@@ -135,7 +145,8 @@ certificate state automatically.
 - Keep `192.168.10.18` and `192.168.10.19` outside the router DHCP scope and
   unassigned to any other device; they are fixed guest addresses, not DHCP
   reservations. Reserve `192.168.10.23` on the router for the Jellyfin guest's
-  DHCP lease.
+  DHCP lease, and reserve `192.168.10.24` for the FreshRSS guest MAC
+  `02:00:00:00:11:03` so its `freshrss` upstream stays stable.
 - Point LAN clients at both resolvers `192.168.10.11` and `192.168.10.12` (or
   configure the router's DNS service accordingly); the repository does not
   change router or client resolver settings.
@@ -166,6 +177,7 @@ Certificates and routing are checked from the LAN through the VIP:
 ```bash
 curl -I http://jellyfin.app.d35c.net
 curl -I https://jellyfin.app.d35c.net
+curl -I https://freshrss.app.d35c.net
 curl -I https://other.app.d35c.net
 ```
 
