@@ -19,6 +19,21 @@ let
   ownProxy = site.app.proxies.${nodeName};
   peerName = lib.head (lib.remove nodeName (builtins.attrNames site.app.proxies));
   peerProxy = site.app.proxies.${peerName};
+
+  # Upstream names double as subdomain labels. Prefix and normalize the
+  # matcher identifier so it cannot collide with a Caddyfile keyword.
+  matcher = name: "upstream_${lib.replaceStrings [ "-" ] [ "_" ] name}";
+
+  upstreamRoutes = lib.concatStringsSep "\n" (
+    lib.mapAttrsToList (
+      name: upstream: ''
+        @${matcher name} host ${name}.${site.app.domain}
+        handle @${matcher name} {
+          reverse_proxy ${upstream}
+        }
+      ''
+    ) site.app.upstreams
+  );
 in
 {
   imports = [
@@ -60,10 +75,7 @@ in
           dns route53
         }
 
-        @jellyfin host jellyfin.${site.app.domain}
-        handle @jellyfin {
-          reverse_proxy ${site.app.upstreams.jellyfin}
-        }
+        ${upstreamRoutes}
         handle {
           respond "Not found" 404
         }

@@ -14,6 +14,7 @@ let
     };
     upstreams = {
       jellyfin = "192.168.10.23:8096";
+      freshrss = "192.168.10.24:5000";
     };
   };
 in
@@ -47,6 +48,9 @@ in
         proxy = {
           mac = "02:00:00:00:11:02";
           address = app.proxies.hp1.address;
+        };
+        freshrss = {
+          mac = "02:00:00:00:11:03";
         };
       };
     };

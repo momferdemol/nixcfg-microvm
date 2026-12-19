@@ -1,2 +1,5 @@
 # MacBook
 .DS_Store
+
+# Local development credentials (stored encrypted under nix/secrets/)
+.env.dev
