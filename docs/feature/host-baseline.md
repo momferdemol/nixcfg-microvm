@@ -2,7 +2,7 @@
 
 ## What it provides
 
-Every node imports `modules/host`, which applies a common policy:
+Every node imports `nix/modules/host`, which applies a common policy:
 
 - systemd-boot with a ten-generation limit and EFI variables enabled.
 - `linuxPackages_latest`, redistributable firmware, and Intel microcode
@@ -18,10 +18,10 @@ Every node imports `modules/host`, which applies a common policy:
 
 ## Behaviour
 
-`modules/host/default.nix` composes `base.nix`, `network.nix`, and `guests.nix`.
+`nix/modules/host/default.nix` composes `base.nix`, `network.nix`, and `guests.nix`.
 Node directories add only hardware, `system.stateVersion`, and role
 enablement, so hosts stay comparable. Administrative keys come from
-`lib/keys.nix`.
+`nix/lib/keys.nix`.
 
 ## Scope
 

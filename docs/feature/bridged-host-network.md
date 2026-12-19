@@ -2,7 +2,7 @@
 
 ## What it provides
 
-`modules/host/network.nix` puts the node on the LAN through a systemd-networkd
+`nix/modules/host/network.nix` puts the node on the LAN through a systemd-networkd
 bridge.
 
 - The bridge named by the site plan carries the node's static address, gateway,

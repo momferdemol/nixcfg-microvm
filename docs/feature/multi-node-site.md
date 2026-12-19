@@ -2,7 +2,7 @@
 
 ## What it provides
 
-The flake models the whole site from one declarative plan in `sites/home.nix`
+The flake models the whole site from one declarative plan in `nix/sites/home.nix`
 and derives every host configuration from it.
 
 - Shared LAN facts: CIDR, prefix length, gateway, bridge name, and reserved
@@ -22,7 +22,7 @@ DHCP scope.
 ## Behaviour
 
 `flake.nix` maps a small `hostDefs` set to `nixpkgs.lib.nixosSystem`. Each host
-imports the shared host modules and its own directory under `hosts/`. The same
+imports the shared host modules and its own directory under `nix/hosts/`. The same
 site plan also drives guest runner generation, so host wiring and guest wiring
 cannot drift apart.
 
@@ -35,4 +35,4 @@ evaluation.
 The plan owns static host addressing, optional fixed guest addresses, the named
 shares, and the guest inventory. It does not own DHCP leases or router
 configuration, or a node's hardware description; those live with the DHCP
-server and `hosts/<node>/hardware-configuration.nix` respectively.
+server and `nix/hosts/<node>/hardware-configuration.nix` respectively.

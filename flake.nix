@@ -21,9 +21,9 @@
       ...
     }:
     let
-      site = import ./lib/site-validation.nix {
+      site = import ./nix/lib/site-validation.nix {
         lib = nixpkgs.lib;
-        site = import ./sites/home.nix;
+        site = import ./nix/sites/home.nix;
       };
 
       hostDefs = {
@@ -40,7 +40,7 @@
           };
           modules = [
             microvm.nixosModules.host
-            ./hosts/${nodeName}
+            ./nix/hosts/${nodeName}
           ];
         };
 

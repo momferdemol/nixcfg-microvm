@@ -2,7 +2,7 @@
 
 ## What it provides
 
-`roles/fileshare.nix` declares read-only NFS mounts with one shared
+`nix/roles/fileshare.nix` declares read-only NFS mounts with one shared
 availability policy. Each mount entry supplies a `server`, an `export`, a
 `mountPoint`, and optional `extraOptions`.
 

@@ -47,7 +47,7 @@ edge DNS, VRRP, and route configuration must reference the same values without
 drifting.
 
 The same shared `site.app` entry drives the dual-host `app.d35c.net` zone.
-`modules/host/app-dns.nix` configures unbound on both hp1 and hp2 from it, so
+`nix/modules/host/app-dns.nix` configures unbound on both hp1 and hp2 from it, so
 each host listens on its own site address and answers the app name and its
 subdomains with the VIP. DNS therefore survives the loss of either host while
 router and client resolver settings remain external.

@@ -2,9 +2,9 @@
 
 ## What it provides
 
-`modules/guest` is the host-agnostic envelope shared by every guest:
+`nix/modules/guest` is the host-agnostic envelope shared by every guest:
 
-- key-only root SSH using the administrative keys from `lib/keys.nix`;
+- key-only root SSH using the administrative keys from `nix/lib/keys.nix`;
 - an SSH host key under `/var/lib/ssh`, so the guest identity survives
   restarts;
 - root login by key, with password and keyboard-interactive authentication
@@ -19,7 +19,7 @@
 
 ## Behaviour
 
-`modules/guest/default.nix` composes `base.nix` and `lan.nix`. `lan.nix` reads
+`nix/modules/guest/default.nix` composes `base.nix` and `lan.nix`. `lan.nix` reads
 the host-supplied `guest`, `site`, and `tap`; the guest knows only its tap,
 while the host owns the bridge attachment. By default address, default route,
 and DNS come from the LAN DHCP lease; when the site entry declares a fixed

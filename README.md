@@ -41,14 +41,15 @@ shared modules and roles.
 ```
 flake.nix                 # inputs, host definitions, generated guest runners
 flake.lock                # pinned nixpkgs and microvm.nix
-sites/home.nix            # site plan: LAN facts, host entries, guest inventory
-lib/keys.nix              # administrative public keys
-hosts/<node>/             # hardware and node-specific configuration
-modules/host/             # common host modules
-modules/guest/            # host-agnostic guest modules
-guests/<guest>/           # guest definitions, one directory per guest
-roles/                    # reusable host or guest roles
-secrets/                  # agenix rules, encrypted secrets, and bootstrap docs
+nix/
+  sites/home.nix          # site plan: LAN facts, host entries, guest inventory
+  lib/keys.nix            # administrative public keys
+  hosts/<node>/           # hardware and node-specific configuration
+  modules/host/           # common host modules
+  modules/guest/          # host-agnostic guest modules
+  guests/<guest>/         # guest definitions, one directory per guest
+  roles/                  # reusable host or guest roles
+  secrets/                # agenix rules, encrypted secrets, and bootstrap docs
 docs/feature/             # one page per capability
 docs/explainer/           # background and design rationale
 openspec/                 # spec-driven change records
@@ -59,7 +60,7 @@ openspec/                 # spec-driven change records
 `docs/feature/` describes what the repository can do, with one file per
 feature. `docs/explainer/` covers the background and design rationale behind
 those features; it is explanatory material, not a set of instructions. The
-guest definition contract lives in [`guests/README.md`](guests/README.md).
+guest definition contract lives in [`nix/guests/README.md`](nix/guests/README.md).
 
 ## Installing a host
 
@@ -72,17 +73,17 @@ a monitor and keyboard, or a serial console, attached for the first switch.
 
 Skip this step for a host that is already in the site plan. For a new host:
 
-1. Add an entry under `hosts` in `sites/home.nix` with a unique static
+1. Add an entry under `hosts` in `nix/sites/home.nix` with a unique static
    `address`, the `uplink` interface, and an empty `guests` set. The address
    must be outside the router's DHCP pool.
 2. Add the node name to `hostDefs` in `flake.nix`.
-3. Create `hosts/<node>/default.nix` importing `../../modules/host` and the
+3. Create `nix/hosts/<node>/default.nix` importing `../../modules/host` and the
    node's hardware file, and set `system.stateVersion` to the release the host
    was installed at; do not change it on later updates. The node configuration
-   is the whole `hosts/<node>/` directory; there is no separate
+   is the whole `nix/hosts/<node>/` directory; there is no separate
    `configuration.nix`.
 
-Make sure the administrative public key you will use is in `lib/keys.nix`
+Make sure the administrative public key you will use is in `nix/lib/keys.nix`
 before the first switch.
 
 ### 2. Copy the repository and generate the hardware file
@@ -94,7 +95,7 @@ repository to the base system's current address or use removable media. Set the
 names from the site plan for the commands below:
 
 ```bash
-NODE=your-node       # key in hostDefs and hosts/
+NODE=your-node       # key in hostDefs and nix/hosts/
 BRIDGE=your-bridge   # site bridge
 UPLINK=your-uplink   # node uplink
 ADDRESS=your-address # node static address
@@ -104,7 +105,7 @@ Generate the hardware file on the target and write it into the node directory:
 
 ```bash
 sudo nixos-generate-config --show-hardware-config \
-  > "hosts/$NODE/hardware-configuration.nix"
+  > "nix/hosts/$NODE/hardware-configuration.nix"
 ```
 
 Replace any committed placeholder. The placeholder intentionally fails

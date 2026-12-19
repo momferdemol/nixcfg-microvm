@@ -10,7 +10,7 @@ bridge.
 Create one directory per guest:
 
 ```
-guests/<name>/default.nix
+nix/guests/<name>/default.nix
 ```
 
 The definition is a NixOS module that:
@@ -47,7 +47,7 @@ Example skeleton:
 
 ## Site entry
 
-Declare the guest under the node that should run it in `sites/home.nix`:
+Declare the guest under the node that should run it in `nix/sites/home.nix`:
 
 ```nix
 hosts.hp1.guests.example = {
@@ -72,7 +72,7 @@ The entry must provide a unique `mac`; `tap` is optional and defaults to
   digits, or hyphens, starting and ending with an alphanumeric character.
 
 The host passes the entry to the guest as `guest`, the site plan as `site`, and
-the running node's name as `nodeName`. `modules/guest/lan.nix` declares the tap
+the running node's name as `nodeName`. `nix/modules/guest/lan.nix` declares the tap
 with that MAC and configures `eth0`. Without `address`, the guest obtains its
 address, default route, and DNS servers from the LAN's DHCP service. With
 `address`, the guest uses that fixed address with the site's `prefixLength`,

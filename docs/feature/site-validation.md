@@ -2,7 +2,7 @@
 
 ## What it provides
 
-`lib/site-validation.nix` checks the guest inventory in `sites/home.nix` during
+`nix/lib/site-validation.nix` checks the guest inventory in `nix/sites/home.nix` during
 flake evaluation. It runs before host configurations or runner packages are
 produced, so a bad site plan fails immediately instead of surfacing as a boot
 or tap-creation failure later.

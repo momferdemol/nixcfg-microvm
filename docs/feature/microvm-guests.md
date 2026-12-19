@@ -3,10 +3,10 @@
 ## What it provides
 
 Guests are declared in the site plan under the node that should run them and
-defined once as a NixOS module under `guests/<name>/default.nix`.
+defined once as a NixOS module under `nix/guests/<name>/default.nix`.
 
 - The host turns every guest entry into a `microvm.vms` entry.
-- The guest definition is host-agnostic: it imports `modules/guest` and sets
+- The guest definition is host-agnostic: it imports `nix/modules/guest` and sets
   microvm resources and `system.stateVersion`.
 - Every declared guest produces a flake package
   `.#<node>-<guest>-runner`, built from that guest's `microvm.declaredRunner`.
@@ -18,7 +18,7 @@ defined once as a NixOS module under `guests/<name>/default.nix`.
 The host supplies the site plan, the node name, the guest's entry, and the tap
 name as `specialArgs`. A guest entry must provide a unique `mac`; `tap`
 defaults to `vm-<name>`. The guest declares a tap interface with that MAC, and
-the host injects `modules/host/tap-attach.nix`, which appends the bridge
+the host injects `nix/modules/host/tap-attach.nix`, which appends the bridge
 attachment to the runner's `tap-up` script. The guest never references the
 bridge or a host file.
 

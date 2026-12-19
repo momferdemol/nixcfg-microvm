@@ -2,7 +2,7 @@
 
 ## What it provides
 
-`guests/jellyfin/default.nix` is the first declared guest. It imports the guest
+`nix/guests/jellyfin/default.nix` is the first declared guest. It imports the guest
 baseline and the fileshare role, and is declared as `hosts.hp1.guests.jellyfin`
 with a fixed MAC. The host generates `.#hp1-jellyfin-runner` and a
 `microvm@jellyfin` service in the same way as for any other guest.

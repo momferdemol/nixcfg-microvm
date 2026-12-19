@@ -2,7 +2,7 @@
 
 ## What it provides
 
-The site plan owns one `site.app` definition in `sites/home.nix` with:
+The site plan owns one `site.app` definition in `nix/sites/home.nix` with:
 
 - domain `app.d35c.net`;
 - VIP `192.168.10.16`;
@@ -11,11 +11,11 @@ The site plan owns one `site.app` definition in `sites/home.nix` with:
 - the named Jellyfin upstream `192.168.10.23:8096`.
 
 Both hosts derive their local DNS zone from this entry through
-`modules/host/app-dns.nix`. Each unbound instance listens on localhost and its
+`nix/modules/host/app-dns.nix`. Each unbound instance listens on localhost and its
 own site address, allows the site LAN, and answers `app.d35c.net` and every
 subdomain with the VIP.
 
-`guests/proxy/default.nix` is one host-agnostic guest definition declared under
+`nix/guests/proxy/default.nix` is one host-agnostic guest definition declared under
 both hp1 and hp2 with unique MACs (`02:00:00:00:11:02` and
 `02:00:00:00:12:02`) and fixed management addresses taken from
 `site.app.proxies` (`.18` for hp1 and `.19` for hp2), producing
@@ -95,9 +95,9 @@ certificate.
 
 ## Secrets, bootstrap, and rotation
 
-The Route53 credential lives only in `secrets/route53.env.age`, encrypted with
-agenix to the administrative key from `lib/keys.nix` and both proxy guests'
-SSH host public keys listed in `secrets/agenix-rules.nix`. The proxy guest
+The Route53 credential lives only in `nix/secrets/route53.env.age`, encrypted with
+agenix to the administrative key from `nix/lib/keys.nix` and both proxy guests'
+SSH host public keys listed in `nix/secrets/agenix-rules.nix`. The proxy guest
 declares `age.secrets."route53.env"` with identity
 `/var/lib/ssh/ssh_host_ed25519_key` on its persistent `/var` volume, mode
 `0400`, owner root, and sets `services.caddy.environmentFile` to the decrypted
@@ -108,10 +108,10 @@ Because the guest host keys are created on first boot, deploy in two stages:
 
 1. Deploy a bootstrap revision with the `age.secrets."route53.env"` entry and
    `services.caddy.environmentFile` wiring temporarily removed from
-   `guests/proxy/default.nix`, so both proxy guests boot without a secret.
+   `nix/guests/proxy/default.nix`, so both proxy guests boot without a secret.
 2. Collect `/var/lib/ssh/ssh_host_ed25519_key.pub` from each guest, add both
-   keys to `secrets/agenix-rules.nix`, replace and encrypt
-   `secrets/route53.env.age` with the real credential (`AWS_ACCESS_KEY_ID`,
+   keys to `nix/secrets/agenix-rules.nix`, replace and encrypt
+   `nix/secrets/route53.env.age` with the real credential (`AWS_ACCESS_KEY_ID`,
    `AWS_SECRET_ACCESS_KEY`, `AWS_REGION=eu-west-1`), restore the wiring, and
    redeploy both hosts.
 
@@ -121,13 +121,13 @@ and `ListHostedZonesByName` on `*`, `ListResourceRecordSets` and conditional
 `arn:aws:route53:::hostedzone/<HOSTED_ZONE_ID>`, and `GetChange` on
 `arn:aws:route53:::change/*`. The full policy JSON, bootstrap commands,
 rekeying/credential rotation, and `/var` volume-loss recovery steps are in
-[`secrets/README.md`](../../secrets/README.md).
+[`nix/secrets/README.md`](../../nix/secrets/README.md).
 
-After any recipient or secret change, rekey from `secrets/` with
+After any recipient or secret change, rekey from `nix/secrets/` with
 `nix run github:ryantm/agenix -- -r -i ~/.ssh/id_ed25519`, redeploy both hosts,
 and restart Caddy on both proxies. If a guest `/var` volume is lost, collect
 its new `/var/lib/ssh/ssh_host_ed25519_key.pub`, replace its old recipient in
-`secrets/agenix-rules.nix`, rekey, and redeploy; Caddy recreates lost
+`nix/secrets/agenix-rules.nix`, rekey, and redeploy; Caddy recreates lost
 certificate state automatically.
 
 ## External prerequisites

@@ -2,7 +2,7 @@
 
 ## What it provides
 
-`roles/dns.nix` wraps unbound as a reusable, host-agnostic role. It exposes:
+`nix/roles/dns.nix` wraps unbound as a reusable, host-agnostic role. It exposes:
 
 - `enable` — turn the resolver on for a host.
 - `interfaces` — addresses the resolver listens on.
@@ -32,7 +32,7 @@ more than one node serves them.
 
 ## Dual-host app zone
 
-`modules/host/app-dns.nix` is imported by both hp1 and hp2. It imports the DNS
+`nix/modules/host/app-dns.nix` is imported by both hp1 and hp2. It imports the DNS
 role and derives the `app.d35c.net` configuration from `site.app` and the
 node's own `site.hosts.<node>.address`:
 

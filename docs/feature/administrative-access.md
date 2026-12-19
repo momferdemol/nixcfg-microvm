@@ -2,7 +2,7 @@
 
 ## What it provides
 
-One public key list in `lib/keys.nix` grants administrative access across the
+One public key list in `nix/lib/keys.nix` grants administrative access across the
 site.
 
 - Hosts expose an `operator` user in `wheel`, with passwordless sudo and
