@@ -1,10 +1,10 @@
-# Spec Delta
+# freshrss-guest Specification
 
 ## Purpose
 
-Defines the FreshRSS RSS reader guest on hp1: its DHCP identity, resource allocation, persistent state, admin/admin web authentication, TCP 5000 listener, and access from the LAN and the app edge.
+Defines the FreshRSS RSS reader guest on hp1: its DHCP identity, resource allocation, persistent state, agenix-backed web authentication, TCP 5000 listener, and access from the LAN and the app edge.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: FreshRSS guest declaration
 
