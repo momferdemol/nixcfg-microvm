@@ -6,7 +6,7 @@
   prefixLength = 24;
   gateway = "192.168.10.1";
   bridge = "br0";
-  app = "192.168.10.12";
+  app = "192.168.10.16";
   dev = "192.168.10.17";
 
   # LAN NFS server and the exports it publishes. A consumer references an
@@ -28,7 +28,7 @@
     };
 
     hp2 = {
-      address = "192.168.10.16";
+      address = "192.168.10.12";
       uplink = "eno1";
       guests = { };
     };
