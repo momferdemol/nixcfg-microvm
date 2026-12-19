@@ -8,7 +8,7 @@ Defines the two-node `app.d35c.net` edge: shared site edge configuration, local 
 
 ### Requirement: Shared app edge definition
 
-The site plan SHALL define the app edge with domain `app.d35c.net`, VIP `192.168.10.16`, proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19` for hp2, and the Jellyfin upstream `192.168.10.23:8096`. Host DNS and proxy configuration SHALL derive from this shared definition.
+The site plan SHALL define the app edge with domain `app.d35c.net`, VIP `192.168.10.16`, fixed out-of-DHCP-scope proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19` for hp2, and the Jellyfin upstream `192.168.10.23:8096`. Host DNS and proxy configuration SHALL derive from this shared definition.
 
 #### Scenario: Site consumers use one definition
 
@@ -44,19 +44,33 @@ Both hp1 and hp2 SHALL run unbound with the same private `app.d35c.net` local zo
 - **WHEN** either host starts its unbound role
 - **THEN** unbound listens on localhost and that host's site address, allows the site LAN, and does not become the host's system resolver
 
+### Requirement: Guest fixed IPv4 addressing
+
+Guest site entries SHALL support choosing between DHCP, the default when no address is given, and a fixed IPv4 `address`. A fixed-address guest SHALL configure that address on `eth0` with the site prefix length, default route via the site gateway, DNS from the site gateway, and DHCP disabled.
+
+#### Scenario: Guest without an address uses DHCP
+
+- **WHEN** a guest entry omits `address`
+- **THEN** the guest obtains its address, default route, and DNS servers from DHCP
+
+#### Scenario: Guest with a fixed address uses it statically
+
+- **WHEN** a guest entry provides an `address`
+- **THEN** `eth0` has that address with the site prefix length, the default route and DNS use the site gateway, and DHCP is disabled on the guest
+
 ### Requirement: Proxy guest declaration and management addresses
 
-The site SHALL declare a `proxy` guest on both hp1 and hp2 with unique MACs and SHALL expose them as `.#hp1-proxy-runner` and `.#hp2-proxy-runner`. The hp1 guest SHALL receive `192.168.10.18` and the hp2 guest `192.168.10.19` from router DHCP reservations.
+The site SHALL declare a `proxy` guest on both hp1 and hp2 with unique MACs and fixed guest addresses from the shared edge definition, and SHALL expose them as `.#hp1-proxy-runner` and `.#hp2-proxy-runner`. The hp1 guest SHALL have fixed `192.168.10.18` and the hp2 guest fixed `192.168.10.19`; these addresses are outside the router DHCP scope and SHALL NOT depend on DHCP.
 
 #### Scenario: Runner and guest are generated on both hosts
 
 - **WHEN** the site plan declares `proxy` under hp1 and hp2 with unique MACs
 - **THEN** the flake exposes `.#hp1-proxy-runner` and `.#hp2-proxy-runner` and each host exposes a `proxy` microVM
 
-#### Scenario: Management addresses come from DHCP reservations
+#### Scenario: Management addresses are fixed
 
-- **WHEN** either proxy guest boots and requests a DHCP lease
-- **THEN** hp1 proxy receives `192.168.10.18` and hp2 proxy receives `192.168.10.19`
+- **WHEN** either proxy guest boots
+- **THEN** hp1 proxy `eth0` has `192.168.10.18/24` and hp2 proxy `eth0` has `192.168.10.19/24` without a DHCP lease
 
 ### Requirement: Proxy guest resources and persistent state
 

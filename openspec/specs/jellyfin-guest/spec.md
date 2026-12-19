@@ -8,7 +8,7 @@ Defines the Jellyfin media-server guest on hp1: its DHCP identity, resource allo
 
 ### Requirement: Jellyfin guest declaration
 
-The system SHALL declare a `jellyfin` guest under `hp1` with a unique MAC and SHALL expose it as the flake package `.#hp1-jellyfin-runner`. The guest SHALL obtain its address, default route, and DNS servers from DHCP; the site plan SHALL NOT contain a guest address.
+The system SHALL declare a `jellyfin` guest under `hp1` with a unique MAC and SHALL expose it as the flake package `.#hp1-jellyfin-runner`. The guest SHALL obtain its address, default route, and DNS servers from DHCP. The guest's site entry SHALL contain only its MAC and optional tap; a stable service endpoint MAY appear in the site edge configuration.
 
 #### Scenario: Runner and guest are generated
 
@@ -88,7 +88,7 @@ Jellyfin configuration, library metadata, artwork, cache, and transcode scratch 
 
 ### Requirement: LAN access on the DHCP address
 
-The guest SHALL serve the Jellyfin web interface on TCP 8096 at its DHCP-assigned address. TCP 8096 SHALL be open from the site LAN; no host port forwarding, static guest address, or DNS record SHALL be required.
+The guest SHALL serve the Jellyfin web interface on TCP 8096 at its LAN address. TCP 8096 SHALL be open from the site LAN, and direct access SHALL NOT require host port forwarding or a static address in the guest entry. The guest MAY also be reached through the app edge proxy.
 
 #### Scenario: A LAN client reaches Jellyfin
 
@@ -104,3 +104,8 @@ The guest SHALL serve the Jellyfin web interface on TCP 8096 at its DHCP-assigne
 
 - **WHEN** the guest runs on hp1 without IOMMU or VFIO configuration
 - **THEN** Jellyfin starts and serves the web interface
+
+#### Scenario: Guest is reachable through the app edge
+
+- **WHEN** a LAN client requests `https://jellyfin.app.d35c.net`
+- **THEN** the edge proxy forwards the request to the guest on TCP 8096

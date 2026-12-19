@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` for motivation. The current repository has one guest (`jellyfin` on hp1) reached by DHCP, one staged unbound role on hp1 with `app.d35c.net` redirected to `site.app = "192.168.10.16"`, and no secret store. `modules/guest` supplies key-only SSH, serial autologin, and a DHCP tap; `modules/host/guests.nix` evaluates each guest with `site`, `tap`, and the guest entry. hp2 has no guest inventory and no DNS role.
+See `proposal.md` for motivation. The current repository has one guest (`jellyfin` on hp1) reached by DHCP, one staged unbound role on hp1 with `app.d35c.net` redirected to `site.app = "192.168.10.16"`, and no secret store. `modules/guest` supplies key-only SSH and serial autologin, while guest entry addressing currently defaults to DHCP; `modules/host/guests.nix` evaluates each guest with `site`, `nodeName`, `tap`, and the guest entry. hp2 has no guest inventory and no DNS role.
 
 ## Goals / Non-Goals
 
@@ -27,10 +27,16 @@ See `proposal.md` for motivation. The current repository has one guest (`jellyfi
 Replace the scalar `app` string in `sites/home.nix` with a structured edge definition:
 
 - `domain = "app.d35c.net"` and `address = "192.168.10.16"` for the wildcard zone and VIP.
-- `proxies = { hp1 = { address = "192.168.10.18"; priority = 150; }; hp2 = { address = "192.168.10.19"; priority = 100; }; }` for DHCP-reserved management addresses and deterministic VRRP preference.
+- `proxies = { hp1 = { address = "192.168.10.18"; priority = 150; }; hp2 = { address = "192.168.10.19"; priority = 100; }; }` for fixed out-of-DHCP-scope management addresses and deterministic VRRP preference.
 - `upstreams.jellyfin = "192.168.10.23:8096"` for the first route.
 
 This is the deliberate spec change allowing a named guest service endpoint in the site plan. The Jellyfin guest entry itself remains MAC/tap only. Host DNS configuration reads `site.app.domain`, `site.app.address`; the proxy guest reads `site.app` and, via the host-supplied `nodeName`, selects its own and its peer's addresses and priority. Adding `nodeName` to the guest specialArgs is a small extension of the existing host-injected context; the guest definition remains usable under either node.
+
+### Guest fixed addressing
+
+Guest entries gain an optional `address` field (an IPv4 address). Omitting it preserves the existing DHCP behavior, so Jellyfin stays MAC/tap only. When present, `modules/guest/lan.nix` configures `eth0` with that fixed address, using the site's prefix length, gateway, and gateway DNS, and disables DHCP on the guest. The address remains in the site entry rather than the guest definition so the same guest module stays host- and site-agnostic.
+
+The proxy guest entries set `address` from `site.app.proxies.<node>.address` through the site file's shared binding, avoiding a second literal copy of `.18`/`.19`. These addresses are outside the router's DHCP pool and are not reservations; the router must simply not hand them out. `.23` remains the router DHCP reservation for Jellyfin's DHCP lease. Site validation checks optional guest addresses for IPv4 syntax, uniqueness across the site, and collisions with the gateway, host addresses, and app VIP.
 
 ### Shared local DNS on both hosts
 
@@ -46,7 +52,7 @@ The `redirect` zone type answers both `app.d35c.net` and all subdomains such as 
 
 ### Proxy guest definition and resources
 
-Add one host-agnostic `guests/proxy/default.nix`, declared under both `hosts.hp1.guests.proxy` and `hosts.hp2.guests.proxy` with unique MACs (following the existing pattern, `02:00:00:00:11:02` and `02:00:00:00:12:02`). Both produce `.#hp1-proxy-runner` and `.#hp2-proxy-runner`. Each guest sets:
+Add one host-agnostic `guests/proxy/default.nix`, declared under both `hosts.hp1.guests.proxy` and `hosts.hp2.guests.proxy` with unique MACs (following the existing pattern, `02:00:00:00:11:02` and `02:00:00:00:12:02`) and fixed addresses from `site.app.proxies` (`192.168.10.18` and `192.168.10.19`). Both produce `.#hp1-proxy-runner` and `.#hp2-proxy-runner`. Each guest sets:
 
 - QEMU, 1 vCPU, 512 MiB RAM, `system.stateVersion = "26.11"`;
 - a small persistent `/var` volume (4 GiB) holding `/var/lib/ssh`, agenix identity material, and `/var/lib/caddy` certificate/account state;
@@ -77,7 +83,7 @@ The wildcard block is intentional: future `foo.app.d35c.net` routes need only a 
 
 ### Agenix secret delivery
 
-Add the `agenix` flake input and module; the repo gains a `secrets/` directory containing `agenix-rules.nix` and an encrypted dotenv file (for example `secrets/route53.env.age`) holding `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION=us-east-1`. The route53 Caddy provider reads those environment variables directly.
+Add the `agenix` flake input and module; the repo gains a `secrets/` directory containing `agenix-rules.nix` and an encrypted dotenv file (for example `secrets/route53.env.age`) holding `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION=eu-west-1`. The route53 Caddy provider reads those environment variables directly.
 
 Agenix's NixOS module defaults `age.identityPaths` to the host's `services.openssh.hostKeys`, which the guest baseline already places at `/var/lib/ssh/ssh_host_ed25519_key` on the persistent volume. The guest explicitly references that path and exposes the decrypted file under `/run/agenix/` with mode `0400`, owner root; Caddy consumes it via `services.caddy.environmentFile`. The same secret file is encrypted to the administrative key from `lib/keys.nix` (for editing) and both proxy guests' SSH host public keys. No private key and no cleartext credential enter the repo or Nix store.
 
@@ -99,13 +105,13 @@ The Jellyfin guest's direct DHCP access remains unchanged. `site.app.upstreams.j
 - **IAM credential shared by two guests** → either guest compromise permits scoped DNS challenge record changes; rotate the IAM key, re-encrypt the secret, and redeploy both hosts if compromised.
 - **Wildcard certificate duplicate rate limits** → two independent renewals per cycle is small; use ACME staging during initial rollout if needed, then switch to production.
 - **Site edge structure is a breaking internal change** → update all `site.app` consumers (`hosts/hp1`, `hosts/hp2`, proxy guest, docs/spec tests) in one change; site validation does not yet validate the new edge fields, so a typo is caught by evaluation/build rather than a dedicated validator.
-- **Router reservations and client resolver config are external** → document `.18`, `.19`, `.23` reservations and dual resolver configuration in the feature page; missing reservations break VRRP/DNS as designed.
+- **Router address management and client resolver config are external** → document that `.18`/`.19` must stay outside the DHCP scope with no reservation, `.23` is the Jellyfin DHCP reservation, and dual resolver configuration is manual; a DHCP scope overlap with `.18`/`.19` breaks VRRP/DNS as designed.
 
 ## Migration Plan
 
-1. External prerequisites: reserve `.18` for the hp1 proxy MAC, `.19` for the hp2 proxy MAC, and confirm `.23` for Jellyfin on the router; create/identify the Route53 hosted zone and restricted IAM user credentials.
-2. Land the config changes: structured `site.app`, shared unbound module on hp1/hp2, agenix input and secrets scaffold, `guests/proxy/default.nix`, and both site entries. Build `.#hp1-proxy-runner`, `.#hp2-proxy-runner`, `.#hp1`, and `.#hp2`.
-3. Deploy hp1 and hp2 with the edge changes and the proxy secret wiring disabled for bootstrap; verify unbound answers on both `.11` and `.12`, and that both proxy guests obtain `.18`/`.19`.
+1. External prerequisites: ensure `.18` and `.19` are outside the router DHCP scope and not assigned to other devices, confirm `.23` is reserved for Jellyfin, and create/identify the Route53 hosted zone and restricted IAM user credentials.
+2. Land the config changes: optional fixed guest addressing and validation, structured `site.app`, shared unbound module on hp1/hp2, agenix input and secrets scaffold, `guests/proxy/default.nix`, and both site entries. Build `.#hp1-proxy-runner`, `.#hp2-proxy-runner`, `.#hp1`, and `.#hp2`.
+3. Deploy hp1 and hp2 with the edge changes and the proxy secret wiring disabled for bootstrap; verify unbound answers on both `.11` and `.12`, and that both proxy guests have fixed `.18`/`.19` addresses.
 4. Read each proxy guest's `/var/lib/ssh/ssh_host_ed25519_key.pub`, add both public keys plus the admin key to `secrets/agenix-rules.nix`, create/encrypt the Route53 env file, enable the agenix secret wiring, and redeploy both hosts.
 5. Verify TLS issuance and routing: both proxies show a valid wildcard cert; `https://jellyfin.app.d35c.net` reaches Jellyfin through the VIP; an unmatched subdomain is not forwarded; HTTP redirects to HTTPS; `jellyfin.app.d35c.net` resolves via both unbound instances.
 6. Verify failover: stop Caddy on the master and observe keepalived moving `.16`; start it again; stop/power off one proxy or host and confirm the survivor serves DNS and the edge; restart and confirm preemption back to hp1.
