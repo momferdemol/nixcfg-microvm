@@ -1,5 +1,6 @@
 {
   guest,
+  site,
   tap,
   ...
 }:
@@ -15,8 +16,33 @@
     }
   ];
 
-  networking.hostName = guest.name;
-
-  # Address, default route, and DNS come from the LAN DHCP lease.
-  networking.useDHCP = true;
+  networking = {
+    hostName = guest.name;
+    useNetworkd = true;
+  } // (
+    if guest ? address then
+      {
+        # A fixed guest address uses the site's prefix, gateway, and DNS.
+        useDHCP = false;
+        defaultGateway = {
+          address = site.gateway;
+          interface = "eth0";
+        };
+        nameservers = [ site.gateway ];
+        interfaces.eth0 = {
+          useDHCP = false;
+          ipv4.addresses = [
+            {
+              address = guest.address;
+              prefixLength = site.prefixLength;
+            }
+          ];
+        };
+      }
+    else
+      {
+        # Address, default route, and DNS come from the LAN DHCP lease.
+        useDHCP = true;
+      }
+  );
 }

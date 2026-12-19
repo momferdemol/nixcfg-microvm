@@ -8,6 +8,8 @@
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    agenix.url = "github:ryantm/agenix";
   };
 
   outputs =
@@ -15,6 +17,7 @@
       self,
       nixpkgs,
       microvm,
+      agenix,
       ...
     }:
     let
@@ -33,7 +36,7 @@
         nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
           specialArgs = {
-            inherit site nodeName;
+            inherit site nodeName agenix;
           };
           modules = [
             microvm.nixosModules.host
@@ -54,8 +57,14 @@
     {
       nixosConfigurations = nixpkgs.lib.mapAttrs mkHost hostDefs;
 
-      packages.x86_64-linux = nixpkgs.lib.foldl' (
-        acc: nodeName: acc // mkRunners nodeName
-      ) { } (builtins.attrNames site.hosts);
+      packages.x86_64-linux =
+        let
+          hostPackages = nixpkgs.lib.mapAttrs' (
+            nodeName: host: nixpkgs.lib.nameValuePair nodeName host.config.system.build.toplevel
+          ) self.nixosConfigurations;
+        in
+        nixpkgs.lib.foldl' (
+          acc: nodeName: acc // mkRunners nodeName
+        ) hostPackages (builtins.attrNames site.hosts);
     };
 }

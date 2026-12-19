@@ -25,6 +25,8 @@ shared modules and roles.
   envelope.
 - [Jellyfin media guest](docs/feature/jellyfin-guest.md) — a software-transcoding
   media server with a read-only NFS library.
+- [Edge proxy](docs/feature/edge-proxy.md) — a two-node HA reverse proxy and
+  DNS entry point for `app.d35c.net` with wildcard TLS and a floating VIP.
 - [Key-only administrative access](docs/feature/administrative-access.md) — one
   public key list for hosts and guests.
 
@@ -46,6 +48,7 @@ modules/host/             # common host modules
 modules/guest/            # host-agnostic guest modules
 guests/<guest>/           # guest definitions, one directory per guest
 roles/                    # reusable host or guest roles
+secrets/                  # agenix rules, encrypted secrets, and bootstrap docs
 docs/feature/             # one page per capability
 docs/explainer/           # background and design rationale
 openspec/                 # spec-driven change records

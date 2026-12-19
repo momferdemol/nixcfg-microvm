@@ -1,4 +1,5 @@
 {
+  agenix,
   lib,
   nodeName,
   site,
@@ -15,7 +16,7 @@ let
     in
     {
       specialArgs = {
-        inherit site tap;
+        inherit agenix nodeName site tap;
         guest = guestEntry // { inherit name; };
       };
       extraModules = [ ./tap-attach.nix ];
