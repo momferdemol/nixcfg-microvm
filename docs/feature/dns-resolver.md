@@ -30,6 +30,23 @@ The role is enabled per host, not as a site-wide singleton. Enabling it on
 several nodes makes each answer independently, so any local zones must agree if
 more than one node serves them.
 
+## Dual-host app zone
+
+`modules/host/app-dns.nix` is imported by both hp1 and hp2. It imports the DNS
+role and derives the `app.d35c.net` configuration from `site.app` and the
+node's own `site.hosts.<node>.address`:
+
+- unbound listens on `127.0.0.1` and that node's site address only;
+- clients from `127.0.0.0/8` and `site.lan` are allowed;
+- `app.d35c.net` is a private domain with a `redirect` local zone whose A
+  record is the edge VIP `192.168.10.16`;
+- `useAsSystemResolver` remains false.
+
+The `redirect` zone answers both `app.d35c.net` and every subdomain such as
+`jellyfin.app.d35c.net` with the VIP. Because both nodes compute the zone from
+the same site entry, their answers cannot drift while the resolver addresses
+stay node-specific. Either host can answer app queries without the other.
+
 ## Scope
 
 The role does not change router DHCP settings or client resolver configuration.

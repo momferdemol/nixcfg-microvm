@@ -1,0 +1,174 @@
+# Edge proxy
+
+## What it provides
+
+The site plan owns one `site.app` definition in `sites/home.nix` with:
+
+- domain `app.d35c.net`;
+- VIP `192.168.10.16`;
+- proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19`
+  for hp2, with VRRP priorities 150 and 100;
+- the named Jellyfin upstream `192.168.10.23:8096`.
+
+Both hosts derive their local DNS zone from this entry through
+`modules/host/app-dns.nix`. Each unbound instance listens on localhost and its
+own site address, allows the site LAN, and answers `app.d35c.net` and every
+subdomain with the VIP.
+
+`guests/proxy/default.nix` is one host-agnostic guest definition declared under
+both hp1 and hp2 with unique MACs (`02:00:00:00:11:02` and
+`02:00:00:00:12:02`) and fixed management addresses taken from
+`site.app.proxies` (`.18` for hp1 and `.19` for hp2), producing
+`.#hp1-proxy-runner` and `.#hp2-proxy-runner`. Each proxy guest has:
+
+- the QEMU hypervisor, 1 vCPU, and 512 MiB of RAM;
+- a 4 GiB persistent `/var` volume holding the SSH host key, agenix identity,
+  and Caddy certificate/account state;
+- `system.stateVersion = "26.11"`;
+- the guest baseline (key-only SSH on TCP 22, serial autologin) with a fixed
+  `eth0` address, site prefix length, default route, and DNS from the site
+  gateway, and no DHCP lease;
+- Caddy with TCP 80/443 open and keepalived with VRRP/AH open.
+
+## VRRP VIP and failover
+
+Each proxy runs one keepalived VRRP instance named `app` on `eth0`, using
+virtual router ID 51 and initially in `BACKUP` state:
+
+- hp1 uses source address `192.168.10.18`, priority 150, and unicast peer
+  `192.168.10.19`;
+- hp2 uses source address `192.168.10.19`, priority 100, and unicast peer
+  `192.168.10.18`;
+- the shared virtual address is `192.168.10.16/24` on `eth0`;
+- `services.keepalived.openFirewall` admits VRRP and AH packets.
+
+The `caddy-health` track script runs `systemctl is-active --quiet caddy` every
+2 seconds, requires three failures to fall and five successes to rise, and has
+weight `-60`. A failed Caddy on hp1 drops its effective priority from 150 to
+90, below hp2's 100, so hp2 claims the VIP. Restoring Caddy or hp1 restores
+the preferred master through VRRP preemption. Both proxies stay running and
+maintain their own certificates whether or not they hold the VIP.
+
+VRRP unicast keeps advertisements confined to the two proxy addresses and
+independent of multicast forwarding across the bridge or LAN. Keepalived adds
+the VIP and sends gratuitous ARP on transition, so clients keep using
+`192.168.10.16` without DNS changes. No VRRP authentication is configured;
+this is acceptable only on the trusted site LAN.
+
+When hp1 is unavailable, hp2 keeps serving DNS and the edge, but the Jellyfin
+upstream on hp1 is unreachable, so `jellyfin.app.d35c.net` returns an upstream
+error until hp1 returns. When hp2 is unavailable, hp1 continues to serve DNS,
+the edge, and Jellyfin.
+
+## Wildcard TLS
+
+The proxy guest uses a Caddy package built with
+`github.com/caddy-dns/route53@v1.6.3` on top of the nixpkgs Caddy 2.11.9. It
+serves one wildcard site block for `*.app.d35c.net` and configures:
+
+```caddyfile
+tls {
+  dns route53
+}
+```
+
+Each proxy obtains and renews its own `*.app.d35c.net` certificate through
+ACME DNS-01 using Route53 credentials from its environment file. Issuance needs
+only outbound HTTPS access and Route53 API access; no public A record or
+inbound WAN access is required. The apex `app.d35c.net` is not served by the
+wildcard certificate.
+
+Plain HTTP requests to `*.app.d35c.net` are redirected to HTTPS with a 308
+response by the explicit `http://*.app.d35c.net` block.
+
+## Route table
+
+Inside `https://*.app.d35c.net`:
+
+| Host | Action |
+| --- | --- |
+| `jellyfin.app.d35c.net` | `reverse_proxy` to `site.app.upstreams.jellyfin` (`192.168.10.23:8096`) |
+| Any other `*.app.d35c.net` host | `respond "Not found" 404`; never forwarded |
+
+Future services add a host matcher to the same wildcard block without a new
+certificate.
+
+## Secrets, bootstrap, and rotation
+
+The Route53 credential lives only in `secrets/route53.env.age`, encrypted with
+agenix to the administrative key from `lib/keys.nix` and both proxy guests'
+SSH host public keys listed in `secrets/agenix-rules.nix`. The proxy guest
+declares `age.secrets."route53.env"` with identity
+`/var/lib/ssh/ssh_host_ed25519_key` on its persistent `/var` volume, mode
+`0400`, owner root, and sets `services.caddy.environmentFile` to the decrypted
+`/run/agenix/route53.env`. The committed dotenv file contains clearly marked
+placeholder values; replace them with deployment-supplied credentials.
+
+Because the guest host keys are created on first boot, deploy in two stages:
+
+1. Deploy a bootstrap revision with the `age.secrets."route53.env"` entry and
+   `services.caddy.environmentFile` wiring temporarily removed from
+   `guests/proxy/default.nix`, so both proxy guests boot without a secret.
+2. Collect `/var/lib/ssh/ssh_host_ed25519_key.pub` from each guest, add both
+   keys to `secrets/agenix-rules.nix`, replace and encrypt
+   `secrets/route53.env.age` with the real credential (`AWS_ACCESS_KEY_ID`,
+   `AWS_SECRET_ACCESS_KEY`, `AWS_REGION=eu-west-1`), restore the wiring, and
+   redeploy both hosts.
+
+The IAM user is restricted to the `d35c.net` hosted zone: `ListHostedZones`
+and `ListHostedZonesByName` on `*`, `ListResourceRecordSets` and conditional
+`ChangeResourceRecordSets` (TXT records matching `_acme-challenge.*`) on
+`arn:aws:route53:::hostedzone/<HOSTED_ZONE_ID>`, and `GetChange` on
+`arn:aws:route53:::change/*`. The full policy JSON, bootstrap commands,
+rekeying/credential rotation, and `/var` volume-loss recovery steps are in
+[`secrets/README.md`](../../secrets/README.md).
+
+After any recipient or secret change, rekey from `secrets/` with
+`nix run github:ryantm/agenix -- -r -i ~/.ssh/id_ed25519`, redeploy both hosts,
+and restart Caddy on both proxies. If a guest `/var` volume is lost, collect
+its new `/var/lib/ssh/ssh_host_ed25519_key.pub`, replace its old recipient in
+`secrets/agenix-rules.nix`, rekey, and redeploy; Caddy recreates lost
+certificate state automatically.
+
+## External prerequisites
+
+- Keep `192.168.10.18` and `192.168.10.19` outside the router DHCP scope and
+  unassigned to any other device; they are fixed guest addresses, not DHCP
+  reservations. Reserve `192.168.10.23` on the router for the Jellyfin guest's
+  DHCP lease.
+- Point LAN clients at both resolvers `192.168.10.11` and `192.168.10.12` (or
+  configure the router's DNS service accordingly); the repository does not
+  change router or client resolver settings.
+- Provide a `d35c.net` Route53 hosted zone and a restricted IAM credential for
+  DNS-01 challenges.
+- Do not expose the edge to inbound WAN traffic or create public A records.
+
+## Verification
+
+Build the host and guest outputs:
+
+```bash
+nix build .#hp1 .#hp2 .#hp1-proxy-runner .#hp2-proxy-runner
+```
+
+The proxy guest resources and VRRP state are visible with:
+
+```bash
+nproc
+free -m
+ip -br addr show eth0
+ip addr show eth0
+systemctl status caddy keepalived
+```
+
+Certificates and routing are checked from the LAN through the VIP:
+
+```bash
+curl -I http://jellyfin.app.d35c.net
+curl -I https://jellyfin.app.d35c.net
+curl -I https://other.app.d35c.net
+```
+
+Failover is checked by stopping Caddy on the master, observing the VIP move
+and traffic continue, restoring it, and repeating with one proxy guest or host
+stopped.

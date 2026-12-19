@@ -15,20 +15,22 @@ defined once as a NixOS module under `guests/<name>/default.nix`.
 
 ## Behaviour
 
-The host supplies the site plan, the guest's entry, and the tap name as
-`specialArgs`. A guest entry must provide a unique `mac`; `tap` defaults to
-`vm-<name>`. The guest declares a tap interface with that MAC, and the host
-injects `modules/host/tap-attach.nix`, which appends the bridge attachment to
-the runner's `tap-up` script. The guest never references the bridge or a host
-file.
+The host supplies the site plan, the node name, the guest's entry, and the tap
+name as `specialArgs`. A guest entry must provide a unique `mac`; `tap`
+defaults to `vm-<name>`. The guest declares a tap interface with that MAC, and
+the host injects `modules/host/tap-attach.nix`, which appends the bridge
+attachment to the runner's `tap-up` script. The guest never references the
+bridge or a host file.
 
 The tap interface unit waits for `network-online.target`, so the bridge exists
-before the tap is attached. The guest takes its address, default route, and DNS
-servers from DHCP.
+before the tap is attached. A guest entry uses DHCP by default; an optional
+fixed IPv4 `address` instead configures `eth0` statically with the site's
+prefix length, gateway, and gateway DNS, without a DHCP lease.
 
 ## Scope
 
-The guest envelope is networking-neutral beyond DHCP. Persistent state is
-limited to the guest's `/var` volume; there is no writable store overlay and no
-shared host `/nix/store` yet. An empty guest inventory produces no
-`microvm.vms` entry and no runner package.
+The guest envelope is networking-neutral between DHCP and an optional fixed
+IPv4 address for addresses outside the DHCP scope. Persistent state is limited
+to the guest's `/var` volume; there is no writable store overlay and no shared
+host `/nix/store` yet. An empty guest inventory produces no `microvm.vms` entry
+and no runner package.

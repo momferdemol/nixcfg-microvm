@@ -15,7 +15,9 @@ and derives every host configuration from it.
   passed to the host modules as `specialArgs`.
 
 Because every host shares one L2 segment, host addresses must be unique. Guest
-entries do not carry addresses; guests obtain them from the LAN DHCP service.
+entries omit addresses by default and obtain them from the LAN DHCP service; a
+guest entry may declare an optional fixed `address` for an address outside the
+DHCP scope.
 
 ## Behaviour
 
@@ -30,7 +32,7 @@ evaluation.
 
 ## Scope
 
-The plan owns static host addressing, the named shares, and the guest
-inventory. It does not own DHCP leases, guest addresses, router configuration,
-or a node's hardware description; those live with the DHCP server, the guest
-runtime, and `hosts/<node>/hardware-configuration.nix` respectively.
+The plan owns static host addressing, optional fixed guest addresses, the named
+shares, and the guest inventory. It does not own DHCP leases or router
+configuration, or a node's hardware description; those live with the DHCP
+server and `hosts/<node>/hardware-configuration.nix` respectively.

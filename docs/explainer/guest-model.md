@@ -12,8 +12,13 @@ operating system: packages, services, resources, and persistent volumes.
 
 This split is what lets one guest definition run on either node. The guest
 module reads a small `guest` entry from the host and declares a tap with the
-entry's MAC. It never imports a host file, names a bridge, or assumes a node
-name. The host, in turn, does not know how the guest configures its services.
+entry's MAC. The entry defaults to DHCP; an optional `address` in the entry
+tells the guest module to configure a fixed IPv4 address using the site's
+prefix length, gateway, and DNS. It never imports a host file, names a bridge,
+or hard-codes a node name. When a guest needs node-specific site data, the host
+also injects `nodeName`, and the guest indexes the shared site plan with it,
+such as `site.app.proxies.${nodeName}`. The host, in turn, does not know how
+the guest configures its services.
 
 ## Why the host injects the tap attachment
 
@@ -50,7 +55,7 @@ and SSH works without a console.
 ## Runner packages
 
 A runner is the guest's declared runner wrapped as a flake package named after
-the node and guest. It embeds the site data and the guest's MAC and tap, so the
-same guest definition declared under two nodes yields two distinct,
-self-contained runners. The runner is the deployment unit for a guest; the host
+the node and guest. It embeds the site data, the node name, and the guest's MAC
+and tap, so the same guest definition declared under two nodes yields two
+distinct, self-contained runners. The runner is the deployment unit for a guest; the host
 configuration is the deployment unit for the node.

@@ -34,9 +34,11 @@ four-thread limit and the `veryfast` preset bound the software-transcode load.
 
 The guest keeps the baseline DHCP interface, so its address, default route,
 and DNS servers come from the LAN lease; the site entry records only the MAC.
-Reach the web interface at `http://<lease-address>:8096`, finding the address
-on the guest console or in the DHCP lease table. A new lease needs no
-repository or DNS change.
+Reach the web interface directly at `http://<lease-address>:8096`, finding the
+address on the guest console or in the DHCP lease table. A new lease needs no
+repository or DNS change. The site edge also publishes the guest as
+`https://jellyfin.app.d35c.net` through the [edge proxy](edge-proxy.md), using
+the reserved Jellyfin upstream endpoint in the site edge definition.
 
 Nothing mounts at boot. Jellyfin starts even when the NAS is offline, and the
 first access to `/mnt/video` mounts the export. The mount is read-only, so a
@@ -48,6 +50,8 @@ database, metadata, and SSH host key.
 ## Scope
 
 The guest uses software transcoding on the host CPUs: there is no GPU, PCI
-passthrough, IOMMU, or VFIO configuration. It has no static guest address, DNS
-record, reverse proxy, or TLS. Jellyfin's first-run admin account and library
-setup are manual, and backup or restore of the `/var` volume is out of scope.
+passthrough, IOMMU, or VFIO configuration. The guest entry has no static
+address or DNS record; its stable upstream endpoint and `jellyfin.app.d35c.net`
+reverse proxy with TLS live in the shared site edge configuration and proxy
+guest. Jellyfin's first-run admin account and library setup are manual, and
+backup or restore of the `/var` volume is out of scope.

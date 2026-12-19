@@ -23,6 +23,7 @@ before a guest tap is attached, which is why the tap unit waits for
 
 ## Scope
 
-Addressing is static for hosts and DHCP for guests. The module does not
-configure the router, the DHCP service, or DNS; it only places the host on the
-shared segment.
+Addressing is static for hosts, DHCP by default for guests, and optionally
+static for guests that declare a fixed address. The module does not configure
+the router, the DHCP service, or DNS; it only places the host on the shared
+segment.
