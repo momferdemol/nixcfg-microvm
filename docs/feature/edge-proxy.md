@@ -8,10 +8,10 @@ The site plan owns one `site.app` definition in `nix/sites/home.nix` with:
 - VIP `192.168.10.16`;
 - proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19`
   for hp2, with VRRP priorities 150 and 100;
-- the named upstream map `site.app.upstreams`, containing the Jellyfin
-  endpoint `192.168.10.23:8096` and the FreshRSS endpoint
-  `192.168.10.24:5000`, matching the fixed addresses of the Jellyfin and
-  FreshRSS guests.
+- the named upstream map `site.app.upstreams`, containing the Karakeep
+  endpoint `192.168.10.22:3000`, the Jellyfin endpoint `192.168.10.23:8096`,
+  and the FreshRSS endpoint `192.168.10.24:5000`, matching the fixed addresses
+  of the Karakeep, Jellyfin, and FreshRSS guests.
 
 Both hosts derive their local DNS zone from this entry through
 `nix/modules/host/app-dns.nix`. Each unbound instance listens on localhost and its
@@ -58,10 +58,10 @@ the VIP and sends gratuitous ARP on transition, so clients keep using
 `192.168.10.16` without DNS changes. No VRRP authentication is configured;
 this is acceptable only on the trusted site LAN.
 
-When hp1 is unavailable, hp2 keeps serving DNS and the edge, but the Jellyfin
-and FreshRSS upstreams on hp1 are unreachable, so their names return upstream
-errors until hp1 returns. When hp2 is unavailable, hp1 continues to serve DNS,
-the edge, Jellyfin, and FreshRSS.
+When hp1 is unavailable, hp2 keeps serving DNS and the edge, but the Karakeep,
+Jellyfin, and FreshRSS upstreams on hp1 are unreachable, so their names return
+upstream errors until hp1 returns. When hp2 is unavailable, hp1 continues to
+serve DNS, the edge, Karakeep, Jellyfin, and FreshRSS.
 
 ## Wildcard TLS
 
@@ -91,6 +91,7 @@ Inside `https://*.app.d35c.net`, the proxy guest generates one host matcher and
 
 | Host | Action |
 | --- | --- |
+| `karakeep.app.d35c.net` | `reverse_proxy` to `site.app.upstreams.karakeep` (`192.168.10.22:3000`) |
 | `jellyfin.app.d35c.net` | `reverse_proxy` to `site.app.upstreams.jellyfin` (`192.168.10.23:8096`) |
 | `freshrss.app.d35c.net` | `reverse_proxy` to `site.app.upstreams.freshrss` (`192.168.10.24:5000`) |
 | Any other `*.app.d35c.net` host | `respond "Not found" 404`; never forwarded |
@@ -99,9 +100,9 @@ The matcher identifier is derived from the upstream name with an `upstream_`
 prefix and hyphens replaced by underscores, so it cannot collide with a
 Caddyfile keyword. Future services add an entry to `site.app.upstreams` and
 get a route without editing the proxy guest definition or requesting a new
-certificate. The Jellyfin and FreshRSS upstream endpoints match the fixed
-addresses declared in their guest site entries, and both are derived from the
-same site-plan values.
+certificate. The Karakeep, Jellyfin, and FreshRSS upstream endpoints match the
+fixed addresses declared in their guest site entries, and all are derived from
+the same site-plan values.
 
 ## Secrets, bootstrap, and rotation
 
@@ -142,10 +143,10 @@ certificate state automatically.
 
 ## External prerequisites
 
-- Keep `192.168.10.18`, `192.168.10.19`, `192.168.10.23`, and `192.168.10.24`
-  outside the router DHCP scope and unassigned to any other device. They are
-  fixed guest addresses for the two proxy guests and the Jellyfin and FreshRSS
-  service guests, not DHCP reservations.
+- Keep `192.168.10.18`, `192.168.10.19`, `192.168.10.22`, `192.168.10.23`,
+  and `192.168.10.24` outside the router DHCP scope and unassigned to any
+  other device. They are fixed guest addresses for the two proxy guests and
+  the Karakeep, Jellyfin, and FreshRSS service guests, not DHCP reservations.
 - Point LAN clients at both resolvers `192.168.10.11` and `192.168.10.12` (or
   configure the router's DNS service accordingly); the repository does not
   change router or client resolver settings.
@@ -177,6 +178,7 @@ Certificates and routing are checked from the LAN through the VIP:
 curl -I http://jellyfin.app.d35c.net
 curl -I https://jellyfin.app.d35c.net
 curl -I https://freshrss.app.d35c.net
+curl -I https://karakeep.app.d35c.net
 curl -I https://other.app.d35c.net
 ```
 

@@ -27,6 +27,9 @@ shared modules and roles.
   media server with a read-only NFS library.
 - [FreshRSS guest](docs/feature/freshrss-guest.md) — an RSS reader on TCP 5000
   with SQLite state and agenix-backed form login.
+- [Karakeep guest](docs/feature/karakeep-guest.md) — a bookmark manager with
+  Meilisearch and headless-browser archiving on TCP 3000 with generated
+  persistent secrets.
 - [Edge proxy](docs/feature/edge-proxy.md) — a two-node HA reverse proxy and
   DNS entry point for `app.d35c.net` with wildcard TLS and a floating VIP.
 - [Key-only administrative access](docs/feature/administrative-access.md) — one

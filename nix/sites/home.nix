@@ -3,6 +3,7 @@ let
   # upstream endpoints are built from the same values so guest networking and
   # edge routing cannot drift apart.
   serviceAddresses = {
+    karakeep = "192.168.10.22";
     jellyfin = "192.168.10.23";
     freshrss = "192.168.10.24";
   };
@@ -21,6 +22,7 @@ let
       };
     };
     upstreams = {
+      karakeep = "${serviceAddresses.karakeep}:3000";
       jellyfin = "${serviceAddresses.jellyfin}:8096";
       freshrss = "${serviceAddresses.freshrss}:5000";
     };
@@ -61,6 +63,10 @@ in
         freshrss = {
           mac = "02:00:00:00:11:03";
           address = serviceAddresses.freshrss;
+        };
+        karakeep = {
+          mac = "02:00:00:00:11:04";
+          address = serviceAddresses.karakeep;
         };
       };
     };
