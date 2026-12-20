@@ -2,28 +2,28 @@
 
 ## Purpose
 
-Defines the FreshRSS RSS reader guest on hp1: its DHCP identity, resource allocation, persistent state, agenix-backed web authentication, TCP 5000 listener, and access from the LAN and the app edge.
+Defines the FreshRSS RSS reader guest on hp1: its fixed LAN identity, resource allocation, persistent state, agenix-backed web authentication, TCP 5000 listener, and access from the LAN and the app edge.
 
 ## Requirements
 
-### Requirement: FreshRSS guest declaration
+### Requirement: Fixed-address FreshRSS guest declaration
 
-The system SHALL declare a `freshrss` guest under `hp1` with a unique MAC and SHALL expose it as `.#hp1-freshrss-runner`. The guest SHALL obtain its address, default route, and DNS servers from DHCP, and its site entry SHALL contain only its MAC and optional tap with no fixed address.
+The system SHALL declare a `freshrss` guest under `hp1` with a unique MAC and fixed IPv4 address `192.168.10.24`, and SHALL expose it as `.#hp1-freshrss-runner`. The guest SHALL configure that address statically with the site prefix length, default route and DNS from the site gateway, and DHCP disabled. The guest's site entry SHALL record its MAC, fixed address, and optional tap.
 
 #### Scenario: Runner and guest are generated
 
-- **WHEN** the site plan declares `hp1.freshrss` with a MAC
+- **WHEN** the site plan declares `hp1.freshrss` with a MAC and fixed address
 - **THEN** the flake exposes `.#hp1-freshrss-runner` and the host exposes a `freshrss` microVM
 
-#### Scenario: Guest receives a DHCP lease
+#### Scenario: Guest uses the fixed address
 
 - **WHEN** the guest boots on hp1
-- **THEN** `eth0` has an address, default route, and DNS servers from the LAN DHCP service
+- **THEN** `eth0` has `192.168.10.24/24`, the default route and DNS use the site gateway, and DHCP is disabled
 
-#### Scenario: No static guest address is recorded
+#### Scenario: Site entry records the fixed address
 
 - **WHEN** the site entry for `freshrss` is inspected
-- **THEN** it contains a MAC and optional tap, but no address, gateway, or DNS record
+- **THEN** it contains a MAC, fixed address `192.168.10.24`, and optional tap, but no gateway or DNS record
 
 ### Requirement: FreshRSS guest resources and persistent state
 
@@ -72,33 +72,33 @@ The FreshRSS password SHALL be stored only as an agenix-encrypted secret in `nix
 - **WHEN** the guest is running
 - **THEN** the decrypted secret is owned by the FreshRSS service user with mode `0400`
 
-### Requirement: FreshRSS listener on port 5000
+### Requirement: FreshRSS listener on the fixed address
 
-The guest SHALL serve FreshRSS on TCP 5000 and SHALL allow TCP 5000 from the site LAN in addition to the baseline SSH port. The guest SHALL NOT serve HTTP on TCP 80.
+The guest SHALL serve FreshRSS on TCP 5000 at its fixed LAN address `192.168.10.24` and SHALL allow TCP 5000 from the site LAN in addition to the baseline SSH port. The guest SHALL NOT serve HTTP on TCP 80.
 
 #### Scenario: UI responds on port 5000
 
-- **WHEN** a LAN client opens `http://<guest-lease-address>:5000`
+- **WHEN** a LAN client opens `http://192.168.10.24:5000`
 - **THEN** the FreshRSS interface responds
 
 #### Scenario: Port 80 remains unused
 
-- **WHEN** a LAN client attempts to connect to TCP 80 on the guest's address
+- **WHEN** a LAN client attempts to connect to TCP 80 on `192.168.10.24`
 - **THEN** the connection is not served
 
-#### Scenario: A new lease keeps the service reachable
+#### Scenario: Fixed address keeps the service reachable
 
-- **WHEN** the guest receives a different address from DHCP
-- **THEN** the FreshRSS interface is available on the new address on TCP 5000 without a repository or DNS change
+- **WHEN** the guest restarts or is rebuilt
+- **THEN** `eth0` retains `192.168.10.24` and the FreshRSS interface remains available there on TCP 5000 without a DHCP lease or repository or DNS change
 
 ### Requirement: FreshRSS access through the app edge
 
-The site edge SHALL publish FreshRSS at `https://freshrss.app.d35c.net` by forwarding requests to the guest's DHCP lease address on TCP 5000 once the `freshrss` upstream entry is configured. The wildcard app DNS zone SHALL NOT require a per-service record change.
+The site edge SHALL publish FreshRSS at `https://freshrss.app.d35c.net` by forwarding requests to the fixed guest address `192.168.10.24` on TCP 5000. The wildcard app DNS zone SHALL NOT require a per-service record change.
 
 #### Scenario: Guest is reachable through the app edge
 
-- **WHEN** a LAN client requests `https://freshrss.app.d35c.net` and the `freshrss` upstream is configured
-- **THEN** the edge proxy forwards the request to the guest on TCP 5000 and returns the FreshRSS interface
+- **WHEN** a LAN client requests `https://freshrss.app.d35c.net`
+- **THEN** the edge proxy forwards the request to `192.168.10.24` on TCP 5000 and returns the FreshRSS interface
 
 #### Scenario: No per-service DNS record is needed
 

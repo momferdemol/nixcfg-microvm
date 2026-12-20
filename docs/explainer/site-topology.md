@@ -37,13 +37,14 @@ scope.
 The site plan uses fixed guest addressing for named service endpoints. The
 `site.app` edge definition owns the `app.d35c.net` domain, the VIP
 `192.168.10.16`, the proxy guests' fixed management addresses
-(`192.168.10.18` and `192.168.10.19`), and named upstreams such as
-`jellyfin = "192.168.10.23:8096"`. The proxy guest entries take their fixed
-addresses from `site.app.proxies`; `.18` and `.19` are outside the router's
-DHCP pool and are not reservations. The Jellyfin endpoint `.23` remains a DHCP
-reservation keyed by the Jellyfin guest's MAC, and the Jellyfin guest entry
-remains MAC-and-tap only. The site plan records all these endpoints because
-edge DNS, VRRP, and route configuration must reference the same values without
+(`192.168.10.18` and `192.168.10.19`), and named upstreams
+`jellyfin = "192.168.10.23:8096"` and `freshrss = "192.168.10.24:5000"`. The
+proxy guest entries take their fixed addresses from `site.app.proxies`; the
+Jellyfin and FreshRSS guest entries declare fixed addresses `.23` and `.24`
+that are also used to build the matching upstream endpoints. `.18`, `.19`,
+`.23`, and `.24` are outside the router's DHCP pool and are not reservations.
+The site plan records these shared values because edge DNS, VRRP, guest
+networking, and route configuration must reference the same addresses without
 drifting.
 
 The same shared `site.app` entry drives the dual-host `app.d35c.net` zone.
@@ -63,9 +64,9 @@ from the same lease, so the guest definition stays independent of site-specific
 network details.
 
 A guest that needs a stable address outside the DHCP scope, such as an edge
-proxy management address, instead declares a fixed `address` in its site entry.
-The guest then configures that address statically with the site prefix, default
-route, and gateway DNS from the site plan.
+proxy management address or a named service endpoint, instead declares a fixed
+`address` in its site entry. The guest then configures that address statically
+with the site prefix, default route, and gateway DNS from the site plan.
 
 ## Static hosts and fixed guests
 

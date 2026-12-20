@@ -2,28 +2,28 @@
 
 ## Purpose
 
-Defines the Jellyfin media-server guest on hp1: its DHCP identity, resource allocation, read-only media source, software-transcoding service, persistent state, and LAN access.
+Defines the Jellyfin media-server guest on hp1: its fixed LAN identity, resource allocation, read-only media source, software-transcoding service, persistent state, and LAN access.
 
 ## Requirements
 
-### Requirement: Jellyfin guest declaration
+### Requirement: Fixed-address Jellyfin guest declaration
 
-The system SHALL declare a `jellyfin` guest under `hp1` with a unique MAC and SHALL expose it as the flake package `.#hp1-jellyfin-runner`. The guest SHALL obtain its address, default route, and DNS servers from DHCP. The guest's site entry SHALL contain only its MAC and optional tap; a stable service endpoint MAY appear in the site edge configuration.
+The system SHALL declare a `jellyfin` guest under `hp1` with a unique MAC and fixed IPv4 address `192.168.10.23`, and SHALL expose it as the flake package `.#hp1-jellyfin-runner`. The guest SHALL configure that address statically with the site prefix length, default route and DNS from the site gateway, and DHCP disabled. The guest's site entry SHALL record its MAC, fixed address, and optional tap.
 
 #### Scenario: Runner and guest are generated
 
-- **WHEN** the site plan declares `hp1.jellyfin` with a MAC
+- **WHEN** the site plan declares `hp1.jellyfin` with a MAC and fixed address
 - **THEN** the flake exposes `.#hp1-jellyfin-runner` and the host exposes a `jellyfin` microVM
 
-#### Scenario: Guest receives a DHCP lease
+#### Scenario: Guest uses the fixed address
 
 - **WHEN** the guest boots on hp1
-- **THEN** `eth0` has an address, default route, and DNS servers from the LAN DHCP service
+- **THEN** `eth0` has `192.168.10.23/24`, the default route and DNS use the site gateway, and DHCP is disabled
 
-#### Scenario: No static guest address is recorded
+#### Scenario: Site entry records the fixed address
 
 - **WHEN** the site entry for `jellyfin` is inspected
-- **THEN** it contains a MAC and optional tap, but no address, gateway, or DNS record
+- **THEN** it contains a MAC, fixed address `192.168.10.23`, and optional tap, but no gateway or DNS record
 
 ### Requirement: Guest resources and persistent state
 
@@ -86,19 +86,19 @@ Jellyfin configuration, library metadata, artwork, cache, and transcode scratch 
 - **WHEN** the guest is rebuilt and Jellyfin starts again
 - **THEN** its configuration, library database, and metadata are still available from `/var`
 
-### Requirement: LAN access on the DHCP address
+### Requirement: LAN access on the fixed address
 
-The guest SHALL serve the Jellyfin web interface on TCP 8096 at its LAN address. TCP 8096 SHALL be open from the site LAN, and direct access SHALL NOT require host port forwarding or a static address in the guest entry. The guest MAY also be reached through the app edge proxy.
+The guest SHALL serve the Jellyfin web interface on TCP 8096 at its fixed LAN address `192.168.10.23`. TCP 8096 SHALL be open from the site LAN, and direct access SHALL NOT require host port forwarding, a DHCP reservation, or a static address beyond the guest entry. The guest MAY also be reached through the app edge proxy.
 
 #### Scenario: A LAN client reaches Jellyfin
 
-- **WHEN** a client on the site LAN opens `http://<guest-lease-address>:8096`
+- **WHEN** a client on the site LAN opens `http://192.168.10.23:8096`
 - **THEN** the Jellyfin web interface responds
 
-#### Scenario: A new lease keeps the service reachable
+#### Scenario: Fixed address keeps the service reachable
 
-- **WHEN** the guest receives a different address from DHCP
-- **THEN** the Jellyfin interface is available on the new address without a repository or DNS change
+- **WHEN** the guest restarts or is rebuilt
+- **THEN** `eth0` retains `192.168.10.23` and the Jellyfin interface remains available there without a DHCP lease or repository or DNS change
 
 #### Scenario: No GPU or passthrough is required
 
@@ -108,4 +108,4 @@ The guest SHALL serve the Jellyfin web interface on TCP 8096 at its LAN address.
 #### Scenario: Guest is reachable through the app edge
 
 - **WHEN** a LAN client requests `https://jellyfin.app.d35c.net`
-- **THEN** the edge proxy forwards the request to the guest on TCP 8096
+- **THEN** the edge proxy forwards the request to `192.168.10.23` on TCP 8096

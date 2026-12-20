@@ -9,9 +9,9 @@ The site plan owns one `site.app` definition in `nix/sites/home.nix` with:
 - proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19`
   for hp2, with VRRP priorities 150 and 100;
 - the named upstream map `site.app.upstreams`, containing the Jellyfin
-  endpoint `192.168.10.23:8096` and the FreshRSS endpoint on TCP 5000 of the
-  FreshRSS guest's reserved DHCP address (added after the guest's first
-  deployment).
+  endpoint `192.168.10.23:8096` and the FreshRSS endpoint
+  `192.168.10.24:5000`, matching the fixed addresses of the Jellyfin and
+  FreshRSS guests.
 
 Both hosts derive their local DNS zone from this entry through
 `nix/modules/host/app-dns.nix`. Each unbound instance listens on localhost and its
@@ -99,9 +99,9 @@ The matcher identifier is derived from the upstream name with an `upstream_`
 prefix and hyphens replaced by underscores, so it cannot collide with a
 Caddyfile keyword. Future services add an entry to `site.app.upstreams` and
 get a route without editing the proxy guest definition or requesting a new
-certificate. The FreshRSS entry is added after its first deployment reveals the
-DHCP lease address; see
-[the FreshRSS guest](freshrss-guest.md#two-stage-dhcp-rollout).
+certificate. The Jellyfin and FreshRSS upstream endpoints match the fixed
+addresses declared in their guest site entries, and both are derived from the
+same site-plan values.
 
 ## Secrets, bootstrap, and rotation
 
@@ -142,11 +142,10 @@ certificate state automatically.
 
 ## External prerequisites
 
-- Keep `192.168.10.18` and `192.168.10.19` outside the router DHCP scope and
-  unassigned to any other device; they are fixed guest addresses, not DHCP
-  reservations. Reserve `192.168.10.23` on the router for the Jellyfin guest's
-  DHCP lease, and reserve `192.168.10.24` for the FreshRSS guest MAC
-  `02:00:00:00:11:03` so its `freshrss` upstream stays stable.
+- Keep `192.168.10.18`, `192.168.10.19`, `192.168.10.23`, and `192.168.10.24`
+  outside the router DHCP scope and unassigned to any other device. They are
+  fixed guest addresses for the two proxy guests and the Jellyfin and FreshRSS
+  service guests, not DHCP reservations.
 - Point LAN clients at both resolvers `192.168.10.11` and `192.168.10.12` (or
   configure the router's DNS service accordingly); the repository does not
   change router or client resolver settings.

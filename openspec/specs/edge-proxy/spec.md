@@ -2,28 +2,28 @@
 
 ## Purpose
 
-Defines the two-node `app.d35c.net` edge: shared site edge configuration, local DNS on both hosts, HA proxy guests sharing a floating VIP, wildcard TLS via Route53 DNS-01, Route53 credential secrets, and forwarding to the Jellyfin upstream.
+Defines the two-node `app.d35c.net` edge: shared site edge configuration, local DNS on both hosts, HA proxy guests sharing a floating VIP, wildcard TLS via Route53 DNS-01, Route53 credential secrets, and forwarding to configured service upstreams.
 
 ## Requirements
 
 ### Requirement: Shared app edge definition
 
-The site plan SHALL define the app edge with domain `app.d35c.net`, VIP `192.168.10.16`, fixed out-of-DHCP-scope proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19` for hp2, and a named upstream map containing the Jellyfin endpoint `192.168.10.23:8096` and a FreshRSS endpoint targeting the guest on TCP 5000. Host DNS and proxy configuration SHALL derive from this shared definition.
+The site plan SHALL define the app edge with domain `app.d35c.net`, VIP `192.168.10.16`, fixed out-of-DHCP-scope proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19` for hp2, and a named upstream map containing `jellyfin = "192.168.10.23:8096"` and `freshrss = "192.168.10.24:5000"`. The endpoints SHALL match the fixed addresses of their guests. Host DNS and proxy configuration SHALL derive from this shared definition.
 
 #### Scenario: Site consumers use one definition
 
 - **WHEN** the site configuration is evaluated
-- **THEN** hp1 and hp2 DNS records, both proxy guests, the Jellyfin route, and the FreshRSS route reference the same domain, VIP, management addresses, and upstream map
+- **THEN** hp1 and hp2 DNS records, both proxy guests, the Jellyfin and FreshRSS routes, and the Jellyfin and FreshRSS guest entries reference the same domain, VIP, management addresses, fixed guest addresses, and upstream map
 
 #### Scenario: Jellyfin upstream is defined in the site plan
 
 - **WHEN** the edge's Jellyfin upstream is read
-- **THEN** it is `192.168.10.23:8096`
+- **THEN** it is `192.168.10.23:8096`, matching the Jellyfin guest's fixed address
 
 #### Scenario: FreshRSS upstream is defined in the site plan
 
 - **WHEN** the edge's FreshRSS upstream is read
-- **THEN** it targets the FreshRSS guest on TCP 5000
+- **THEN** it is `192.168.10.24:5000`, matching the FreshRSS guest's fixed address
 
 ### Requirement: Local app DNS on both hosts
 
@@ -174,7 +174,7 @@ The proxies SHALL forward HTTPS requests for each `<name>.app.d35c.net` host tha
 #### Scenario: FreshRSS is reachable through the edge
 
 - **WHEN** a LAN client requests `https://freshrss.app.d35c.net`
-- **THEN** the proxy forwards the request to the FreshRSS upstream on TCP 5000 and returns the FreshRSS interface
+- **THEN** the proxy forwards the request to `192.168.10.24:5000` and returns the FreshRSS interface
 
 #### Scenario: A named upstream becomes a route without proxy code changes
 

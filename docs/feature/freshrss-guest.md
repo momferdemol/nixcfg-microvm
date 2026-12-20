@@ -3,9 +3,9 @@
 ## What it provides
 
 `nix/guests/freshrss/default.nix` is a host-agnostic guest definition declared
-as `hosts.hp1.guests.freshrss` with MAC `02:00:00:00:11:03` and no fixed
-address. The host generates `.#hp1-freshrss-runner` and a `microvm@freshrss`
-service in the same way as for any other guest.
+as `hosts.hp1.guests.freshrss` with MAC `02:00:00:00:11:03` and fixed address
+`192.168.10.24`. The host generates `.#hp1-freshrss-runner` and a
+`microvm@freshrss` service in the same way as for any other guest.
 
 The guest definition sets:
 
@@ -30,16 +30,17 @@ instead of a short `admin` password.
 
 ## Behaviour
 
-The guest keeps the baseline DHCP interface, so its address, default route,
-and DNS servers come from the LAN lease; the site entry records only the MAC.
-Reach the web interface directly at `http://<lease-address>:5000`, finding the
-address on the guest console or in the DHCP lease table. Port 80 is neither
-listened on nor opened in the guest.
+The site entry declares the fixed address `192.168.10.24`, so the baseline
+guest module configures `eth0` statically with the site prefix length `/24`,
+default route, and DNS servers from the site gateway; DHCP is disabled. Reach
+the web interface directly at `http://192.168.10.24:5000`. The address stays
+fixed across guest restarts and rebuilds without depending on a DHCP lease.
+Port 80 is neither listened on nor opened in the guest.
 
 The site edge publishes the guest as `https://freshrss.app.d35c.net` through
-the [edge proxy](edge-proxy.md). The wildcard app DNS zone already resolves
-all `*.app.d35c.net` names to the VIP; only the `site.app.upstreams.freshrss`
-entry changes after deployment.
+the [edge proxy](edge-proxy.md). The wildcard app DNS zone resolves all
+`*.app.d35c.net` names to the VIP, and `site.app.upstreams.freshrss` is
+`192.168.10.24:5000`, matching the guest's fixed address.
 
 ## Secret bootstrap and rotation
 
@@ -60,27 +61,11 @@ service recreates the default account and configuration from the new secret.
 See [`nix/secrets/README.md`](../../nix/secrets/README.md) for the agenix
 commands.
 
-## Two-stage DHCP rollout
-
-Because the guest uses DHCP, the edge upstream cannot be filled in until the
-first boot reveals the lease address:
-
-1. Deploy `hp1` with the guest definition and the MAC-only site entry, without
-   `site.app.upstreams.freshrss`. Verify `microvm@freshrss` is active, the
-   guest has a DHCP lease, FreshRSS listens on TCP 5000, and TCP 80 is not
-   served. Check the UI through the edge only after the next step, since
-   `baseUrl` already points at the edge name.
-2. Reserve the learned lease address for MAC `02:00:00:00:11:03` on the
-   router, add `site.app.upstreams.freshrss = "<lease-ip>:5000"` to
-   `nix/sites/home.nix`, and redeploy both `hp1` and `hp2` so both proxies
-   serve the new route.
-
-Reserving the lease address is what keeps the edge route stable across guest
-restarts.
-
 ## Scope
 
 The guest does not enable the FreshRSS API, does not fetch feeds from
 private-network addresses, and keeps its credential only in the agenix secret
-store. The guest entry has no static address or DNS record; backup or restore
-of the `/var` volume is out of scope.
+store. The guest entry declares the fixed `192.168.10.24` address, which must
+remain outside the router's DHCP pool and unassigned to other devices; no
+per-guest DNS record is added, and backup or restore of the `/var` volume is
+out of scope.

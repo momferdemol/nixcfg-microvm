@@ -1,4 +1,12 @@
 let
+  # Allocated fixed addresses for named service guests. The matching edge
+  # upstream endpoints are built from the same values so guest networking and
+  # edge routing cannot drift apart.
+  serviceAddresses = {
+    jellyfin = "192.168.10.23";
+    freshrss = "192.168.10.24";
+  };
+
   app = {
     domain = "app.d35c.net";
     address = "192.168.10.16";
@@ -13,8 +21,8 @@ let
       };
     };
     upstreams = {
-      jellyfin = "192.168.10.23:8096";
-      freshrss = "192.168.10.24:5000";
+      jellyfin = "${serviceAddresses.jellyfin}:8096";
+      freshrss = "${serviceAddresses.freshrss}:5000";
     };
   };
 in
@@ -42,15 +50,17 @@ in
       address = "192.168.10.11";
       uplink = "eno1";
       guests = {
-        jellyfin = {
-          mac = "02:00:00:00:11:01";
-        };
         proxy = {
           mac = "02:00:00:00:11:02";
           address = app.proxies.hp1.address;
         };
+        jellyfin = {
+          mac = "02:00:00:00:11:01";
+          address = serviceAddresses.jellyfin;
+        };
         freshrss = {
           mac = "02:00:00:00:11:03";
+          address = serviceAddresses.freshrss;
         };
       };
     };
