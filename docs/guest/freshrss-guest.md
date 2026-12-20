@@ -58,8 +58,8 @@ the new value and redeploy `hp1`. If the guest `/var` volume is replaced, its
 host key changes: collect the new public key, update the recipient in
 `agenix-rules.nix`, re-encrypt the secret, and redeploy. The FreshRSS config
 service recreates the default account and configuration from the new secret.
-See [`nix/secrets/README.md`](../../nix/secrets/README.md) for the agenix
-commands.
+See [`docs/explainer/secrets.md`](../explainer/secrets.md) for the agenix
+model and commands.
 
 ## Scope
 

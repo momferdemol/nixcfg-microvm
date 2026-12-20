@@ -130,9 +130,9 @@ The IAM user is restricted to the `d35c.net` hosted zone: `ListHostedZones`
 and `ListHostedZonesByName` on `*`, `ListResourceRecordSets` and conditional
 `ChangeResourceRecordSets` (TXT records matching `_acme-challenge.*`) on
 `arn:aws:route53:::hostedzone/<HOSTED_ZONE_ID>`, and `GetChange` on
-`arn:aws:route53:::change/*`. The full policy JSON, bootstrap commands,
-rekeying/credential rotation, and `/var` volume-loss recovery steps are in
-[`nix/secrets/README.md`](../../nix/secrets/README.md).
+`arn:aws:route53:::change/*`. The generic bootstrap, rekeying, credential
+rotation, and `/var` volume-loss recovery model is described in
+[`docs/explainer/secrets.md`](../../docs/explainer/secrets.md).
 
 After any recipient or secret change, rekey from `nix/secrets/` with
 `nix run github:ryantm/agenix -- -r -i ~/.ssh/id_ed25519`, redeploy both hosts,
