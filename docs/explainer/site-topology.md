@@ -38,11 +38,12 @@ The site plan uses fixed guest addressing for named service endpoints. The
 `site.app` edge definition owns the `app.d35c.net` domain, the VIP
 `192.168.10.16`, the proxy guests' fixed management addresses
 (`192.168.10.18` and `192.168.10.19`), and named upstreams
-`jellyfin = "192.168.10.23:8096"` and `freshrss = "192.168.10.24:5000"`. The
-proxy guest entries take their fixed addresses from `site.app.proxies`; the
-Jellyfin and FreshRSS guest entries declare fixed addresses `.23` and `.24`
-that are also used to build the matching upstream endpoints. `.18`, `.19`,
-`.23`, and `.24` are outside the router's DHCP pool and are not reservations.
+`karakeep = "192.168.10.22:3000"`, `jellyfin = "192.168.10.23:8096"`, and
+`freshrss = "192.168.10.24:5000"`. The proxy guest entries take their fixed
+addresses from `site.app.proxies`; the Karakeep, Jellyfin, and FreshRSS guest
+entries declare fixed addresses `.22`, `.23`, and `.24` that are also used to
+build the matching upstream endpoints. `.18`, `.19`, `.22`, `.23`, and `.24`
+are outside the router's DHCP pool and are not reservations.
 The site plan records these shared values because edge DNS, VRRP, guest
 networking, and route configuration must reference the same addresses without
 drifting.

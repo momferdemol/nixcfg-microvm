@@ -8,12 +8,12 @@ Defines the two-node `app.d35c.net` edge: shared site edge configuration, local 
 
 ### Requirement: Shared app edge definition
 
-The site plan SHALL define the app edge with domain `app.d35c.net`, VIP `192.168.10.16`, fixed out-of-DHCP-scope proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19` for hp2, and a named upstream map containing `jellyfin = "192.168.10.23:8096"` and `freshrss = "192.168.10.24:5000"`. The endpoints SHALL match the fixed addresses of their guests. Host DNS and proxy configuration SHALL derive from this shared definition.
+The site plan SHALL define the app edge with domain `app.d35c.net`, VIP `192.168.10.16`, fixed out-of-DHCP-scope proxy management addresses `192.168.10.18` for hp1 and `192.168.10.19` for hp2, and a named upstream map containing `jellyfin = "192.168.10.23:8096"`, `freshrss = "192.168.10.24:5000"`, and `karakeep = "192.168.10.22:3000"`. The endpoints SHALL match the fixed addresses of their guests. Host DNS and proxy configuration SHALL derive from this shared definition.
 
 #### Scenario: Site consumers use one definition
 
 - **WHEN** the site configuration is evaluated
-- **THEN** hp1 and hp2 DNS records, both proxy guests, the Jellyfin and FreshRSS routes, and the Jellyfin and FreshRSS guest entries reference the same domain, VIP, management addresses, fixed guest addresses, and upstream map
+- **THEN** hp1 and hp2 DNS records, both proxy guests, the Jellyfin, FreshRSS, and Karakeep routes, and the Jellyfin, FreshRSS, and Karakeep guest entries reference the same domain, VIP, management addresses, fixed guest addresses, and upstream map
 
 #### Scenario: Jellyfin upstream is defined in the site plan
 
@@ -24,6 +24,11 @@ The site plan SHALL define the app edge with domain `app.d35c.net`, VIP `192.168
 
 - **WHEN** the edge's FreshRSS upstream is read
 - **THEN** it is `192.168.10.24:5000`, matching the FreshRSS guest's fixed address
+
+#### Scenario: Karakeep upstream is defined in the site plan
+
+- **WHEN** the edge's Karakeep upstream is read
+- **THEN** it is `192.168.10.22:3000`, matching the Karakeep guest's fixed address
 
 ### Requirement: Local app DNS on both hosts
 
@@ -176,6 +181,11 @@ The proxies SHALL forward HTTPS requests for each `<name>.app.d35c.net` host tha
 - **WHEN** a LAN client requests `https://freshrss.app.d35c.net`
 - **THEN** the proxy forwards the request to `192.168.10.24:5000` and returns the FreshRSS interface
 
+#### Scenario: Karakeep is reachable through the edge
+
+- **WHEN** a LAN client requests `https://karakeep.app.d35c.net`
+- **THEN** the proxy forwards the request to `192.168.10.22:3000` and returns the Karakeep interface
+
 #### Scenario: A named upstream becomes a route without proxy code changes
 
 - **WHEN** an entry is added to `site.app.upstreams`
@@ -188,7 +198,7 @@ The proxies SHALL forward HTTPS requests for each `<name>.app.d35c.net` host tha
 
 #### Scenario: HTTP redirects to HTTPS
 
-- **WHEN** a client requests `http://jellyfin.app.d35c.net` or `http://freshrss.app.d35c.net`
+- **WHEN** a client requests `http://jellyfin.app.d35c.net`, `http://freshrss.app.d35c.net`, or `http://karakeep.app.d35c.net`
 - **THEN** the proxy redirects the request to HTTPS
 
 ### Requirement: Edge availability across host loss
