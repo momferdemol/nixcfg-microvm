@@ -108,7 +108,9 @@ the same site-plan values.
 
 The Route53 credential lives only in `nix/secrets/route53.env.age`, encrypted with
 agenix to the administrative key from `nix/lib/keys.nix` and both proxy guests'
-SSH host public keys listed in `nix/secrets/agenix-rules.nix`. The proxy guest
+SSH host public keys listed in `nix/secrets/agenix-rules.nix`. The Forgejo guest
+on tuf reuses the same file and AWS key, adding its persistent SSH host key as
+a recipient during its bootstrap. The proxy guest
 declares `age.secrets."route53.env"` with identity
 `/var/lib/ssh/ssh_host_ed25519_key` on its persistent `/var` volume, mode
 `0400`, owner root, and sets `services.caddy.environmentFile` to the decrypted

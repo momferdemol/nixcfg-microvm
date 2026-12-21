@@ -2,7 +2,9 @@
 
 The site runs a node-local resolver while the router's resolver remains the
 default for hosts and LAN clients. This is a staging arrangement, not a final
-topology.
+topology. `dev.d35c.net` names are served only by the node resolvers on hp1 and
+hp2, so LAN clients must use one of those resolvers (or query it directly) to
+resolve them; `tuf` hosts no DNS role.
 
 ## Two resolvers at once
 

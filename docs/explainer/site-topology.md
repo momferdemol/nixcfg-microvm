@@ -48,11 +48,28 @@ The site plan records these shared values because edge DNS, VRRP, guest
 networking, and route configuration must reference the same addresses without
 drifting.
 
-The same shared `site.app` entry drives the dual-host `app.d35c.net` zone.
-`nix/modules/host/app-dns.nix` configures unbound on both hp1 and hp2 from it, so
-each host listens on its own site address and answers the app name and its
-subdomains with the VIP. DNS therefore survives the loss of either host while
-router and client resolver settings remain external.
+The `site.dev` definition owns the `dev.d35c.net` domain and a map of dev
+services with fixed addresses and ports, starting with
+`forgejo = "192.168.10.25:3000"`. The Forgejo guest entry on tuf takes its
+address from `site.dev.services.forgejo`, and the same map drives the dev DNS
+records. The retired placeholder `192.168.10.17` remains unused. `.25` is
+outside the router's DHCP pool and is not a reservation.
+
+The shared `site.app` and `site.dev` entries drive the dual-host DNS zones.
+`nix/modules/host/app-dns.nix` configures unbound on both hp1 and hp2 so each
+host listens on its own site address and answers:
+
+- `app.d35c.net` and its subdomains with the edge VIP `.16` via a `redirect`
+  zone;
+- `dev.d35c.net` via a `static` zone with explicit per-service records that
+  point directly at each dev guest, currently
+  `forgejo.dev.d35c.net A 192.168.10.25`. There is no wildcard under
+  `dev.d35c.net` and no proxy hop.
+
+DNS therefore survives the loss of either host while router and client resolver
+settings remain external. LAN clients must use hp1 or hp2 as their resolver to
+see dev names; the router resolver does not serve them until cutover. `tuf`
+hosts no DNS role and serves no dev records itself.
 
 ## Why guests use DHCP by default
 
@@ -85,4 +102,5 @@ The site plan is not a network inventory. It does not describe switch ports,
 VLANs, firewall rules, or the router. It does not know which guest is currently
 running or which lease it holds. It only holds the facts that source
 configuration must agree on: the gateway, the host addresses, the bridge name,
-the app edge definition, and the names by which site services are referenced.
+the app edge definition, the dev service map, and the names by which site
+services are referenced.
