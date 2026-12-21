@@ -13,7 +13,7 @@ Every physical host SHALL be declared in the site plan with a unique static IPv4
 #### Scenario: Host networking facts are declared
 
 - **WHEN** the site plan is evaluated for `tuf`
-- **THEN** its entry provides static address `192.168.10.13`, uplink `enp4s0`, and an empty guest inventory
+- **THEN** its entry provides static address `192.168.10.13`, uplink `enp4s0`, and a guest inventory declaring `forgejo`
 
 #### Scenario: Empty guest inventory is accepted
 
@@ -29,10 +29,15 @@ The flake SHALL expose a `nixosConfigurations.<node>` entry and an `x86_64-linux
 - **WHEN** the flake outputs are evaluated
 - **THEN** `nixosConfigurations.tuf` and `packages.x86_64-linux.tuf` exist alongside the existing host outputs
 
+#### Scenario: Declared guest produces a runner
+
+- **WHEN** `tuf` declares the `forgejo` guest
+- **THEN** the flake produces `.#tuf-forgejo-runner`
+
 #### Scenario: Host without guests has no runners
 
-- **WHEN** `tuf` has an empty guest inventory
-- **THEN** the flake produces no `tuf-<guest>-runner` package
+- **WHEN** a declared host has an empty guest inventory
+- **THEN** the flake produces no `<node>-<guest>-runner` package for that host
 
 ### Requirement: Host baseline composition
 

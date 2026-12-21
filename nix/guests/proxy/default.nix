@@ -11,10 +11,7 @@
 let
   wildcard = "*.${site.app.domain}";
 
-  caddy = pkgs.caddy.withPlugins {
-    plugins = [ "github.com/caddy-dns/route53@v1.6.3" ];
-    hash = "sha256-3Y62ef07f3MjLjtdYSZqWCMNyPmOYeEW9tb9+PfrjVQ=";
-  };
+  caddy = import ../../lib/caddy-route53.nix { inherit pkgs; };
 
   ownProxy = site.app.proxies.${nodeName};
   peerName = lib.head (lib.remove nodeName (builtins.attrNames site.app.proxies));
