@@ -8,6 +8,19 @@ let
     freshrss = "192.168.10.24";
   };
 
+  # Dev services on tuf are reached directly at their fixed guest addresses.
+  # The domain, service ports, guest addressing, and local DNS records all
+  # derive from this map so they cannot drift apart.
+  dev = {
+    domain = "dev.d35c.net";
+    services = {
+      forgejo = {
+        address = "192.168.10.25";
+        port = 3000;
+      };
+    };
+  };
+
   app = {
     domain = "app.d35c.net";
     address = "192.168.10.16";
@@ -37,8 +50,7 @@ in
   prefixLength = 24;
   gateway = "192.168.10.1";
   bridge = "br0";
-  inherit app;
-  dev = "192.168.10.17";
+  inherit app dev;
 
   # LAN NFS server and the exports it publishes. A consumer references an
   # export by name so the server and path live in one place.
@@ -85,7 +97,12 @@ in
     tuf = {
       address = "192.168.10.13";
       uplink = "enp4s0";
-      guests = { };
+      guests = {
+        forgejo = {
+          mac = "02:00:00:00:13:01";
+          address = dev.services.forgejo.address;
+        };
+      };
     };
   };
 }
