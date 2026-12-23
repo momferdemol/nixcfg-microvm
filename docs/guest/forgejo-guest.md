@@ -61,12 +61,15 @@ Route53 access, not a public A record or inbound WAN traffic. Caddy listens on
 TCP 80 and 443; TCP 3000 stays on loopback.
 
 The credential reuses the existing agenix secret
-`nix/secrets/route53.env.age` shared with the proxy guests, since both use the
-same AWS access key and `d35c.net` hosted zone. The guest declares
-`age.secrets."route53.env"` with identity
-`/var/lib/ssh/ssh_host_ed25519_key` on the persistent `/var` volume, mode
-`0400`, owner root, and sets `services.caddy.environmentFile` to the decrypted
-`/run/agenix/route53.env`. The committed dotenv file contains clearly marked
+`nix/secrets/route53.env.age` shared with both proxy guests and the Harmonia
+cache guest, since they use the same AWS access key and `d35c.net` hosted zone.
+In `nix/secrets/agenix-rules.nix` the `route53.env.age` recipient list contains
+the administrative keys, both proxy guest host keys, the tuf Forgejo guest host
+key, and the tuf Harmonia guest host key (added during the Harmonia guest's
+first-boot bootstrap and now listed in the rule). The guest declares `age.secrets."route53.env"` with
+identity `/var/lib/ssh/ssh_host_ed25519_key` on the persistent `/var` volume,
+mode `0400`, owner root, and sets `services.caddy.environmentFile` to the
+decrypted `/run/agenix/route53.env`. The committed dotenv file contains clearly marked
 placeholder values; replace them with deployment-supplied credentials
 (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION=eu-west-1`). The IAM
 user should be restricted as described in
@@ -85,20 +88,28 @@ the two-stage bootstrap from
    creates `/var/lib/ssh/ssh_host_ed25519_key`.
 2. Collect `/var/lib/ssh/ssh_host_ed25519_key.pub` from the guest and add that
    public key to the `route53.env.age` entry in `nix/secrets/agenix-rules.nix`
-   alongside the administrative keys and both proxy guest keys.
-3. From `nix/secrets/`, rekey the shared file to include the new recipient (or
-   replace the placeholder with the real credential using `-e`, which
-   re-encrypts to all configured recipients):
+   alongside the administrative keys, both proxy guest keys, the tuf Forgejo
+   guest key, and the tuf Harmonia guest key. The same bootstrap pass adds the
+   Harmonia key to `harmonia-signing-key.age` as well, because the Harmonia
+   guest consumes two secrets (`route53.env` and `harmonia-signing-key`).
+3. From `nix/secrets/`, rekey the shared Route53 file to include the new
+   recipient (or replace the placeholder with the real credential using `-e`,
+   which re-encrypts to all configured recipients), and create or rekey
+   `harmonia-signing-key.age` with its private binary-cache key:
 
    ```bash
    cd nix/secrets
    nix run github:ryantm/agenix -- -r -i ~/.ssh/id_ed25519
+   printf '%s\n' '<private-binary-cache-key>' |
+     nix run github:ryantm/agenix -- -e harmonia-signing-key.age -i ~/.ssh/id_ed25519
    ```
 
-4. Restore the agenix and Caddy wiring in `nix/guests/forgejo/default.nix`,
-   redeploy `tuf` (and the proxy hosts if the ciphertext changed), and verify
+4. Restore the agenix and Caddy wiring in `nix/guests/forgejo/default.nix` and
+   the full Harmonia wiring in `nix/guests/harmonia/default.nix`, redeploy
+   `tuf` (and the proxy hosts if the ciphertext changed), and verify
    `/run/agenix/route53.env` exists with mode `0400` owned by root and that
-   Caddy obtains the certificate for `forgejo.dev.d35c.net`.
+   Caddy obtains the certificates for `forgejo.dev.d35c.net` and
+   `harmonia.dev.d35c.net`.
 
 To rotate the credential, re-encrypt `route53.env.age` with the new value
 (`-e`), redeploy `tuf` and both proxy hosts, verify the consumers work, then
@@ -110,9 +121,10 @@ cd nix/secrets
 nix run github:ryantm/agenix -- -r -i ~/.ssh/id_ed25519
 ```
 
-Redeploy all consumers (`tuf` and both proxies) afterward so activation
-decrypts the new ciphertext, and restart Caddy if needed. The file and AWS key
-are shared across the proxy guests and the Forgejo guest.
+Redeploy all consumers (`tuf`, including both the Forgejo and Harmonia guests,
+and both proxies) afterward so activation decrypts the new ciphertext, and
+restart Caddy if needed. The `route53.env` file and AWS key are shared across
+the proxy guests, the Forgejo guest, and the Harmonia guest.
 
 ## Volume-loss recovery
 
@@ -123,13 +135,15 @@ existing secret:
 1. Boot the guest and collect its new
    `/var/lib/ssh/ssh_host_ed25519_key.pub`.
 2. Replace the old Forgejo recipient in the `route53.env.age` entry in
-   `nix/secrets/agenix-rules.nix` with the new public key.
-3. Rekey the secret from `nix/secrets/` with
-   `nix run github:ryantm/agenix -- -r -i ~/.ssh/id_ed25519`, or re-encrypt it
-   with the credential value.
-4. Redeploy `tuf` and both proxy hosts, verify the secret decrypts, recreate
+   `nix/secrets/agenix-rules.nix` with the new public key. If the lost volume
+   is the Harmonia guest's, replace its recipient in both `route53.env.age` and
+   `harmonia-signing-key.age`.
+3. Rekey the affected secrets from `nix/secrets/` with
+   `nix run github:ryantm/agenix -- -r -i ~/.ssh/id_ed25519`, or re-encrypt
+   them with their credential values.
+4. Redeploy `tuf` and both proxy hosts, verify the secrets decrypt, recreate
    the admin account with `forgejo admin user create`, and allow Caddy to
-   reissue the certificate. Restore any repository data from external backups
+   reissue the certificates. Restore any repository data from external backups
    if available; backup and restore of `/var` remain out of scope.
 
 ## Authentication and first admin account

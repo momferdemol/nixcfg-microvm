@@ -21,10 +21,23 @@ can bind a bridge address.
 ## Behaviour
 
 Local zones answer site names regardless of uplink state; forwarded public
-names need a working uplink. `useAsSystemResolver` defaults to false, which
-prevents the nixpkgs unbound module from prepending `127.0.0.1` to the host
-resolver list. A host can therefore run the resolver and be tested directly
-while clients still use the existing gateway resolver.
+names need a working uplink. `useAsSystemResolver` stays false, which prevents
+the nixpkgs unbound module from prepending or reordering the host resolver
+list. Host resolver lists are configured explicitly from the site plan instead.
+
+## Explicit host resolvers
+
+`site.resolvers` in `nix/sites/home.nix` declares the resolver addresses
+`192.168.10.11` (hp1) and `192.168.10.12` (hp2) in preference order.
+`nix/modules/host/network.nix` derives both `networking.nameservers` and the
+`br0` systemd-networkd DNS list from that single value:
+
+- hp1 uses `127.0.0.1` first and falls back to hp2 at `192.168.10.12`;
+- hp2 uses `127.0.0.1` first and falls back to hp1 at `192.168.10.11`;
+- tuf uses `192.168.10.11` followed by `192.168.10.12` and runs no DNS role.
+
+Guests keep using the site gateway as their nameserver (or the DHCP lease's
+DNS servers for DHCP guests); host resolver changes do not affect them.
 
 The role is enabled per host, not as a site-wide singleton. Enabling it on
 several nodes makes each answer independently, so any local zones must agree if
@@ -42,7 +55,8 @@ role and derives the `app.d35c.net` and `dev.d35c.net` configuration from
   record is the edge VIP `192.168.10.16`;
 - `dev.d35c.net` is a private domain with a `static` local zone and explicit
   per-service A records derived from `site.dev.services`, currently
-  `forgejo.dev.d35c.net A 192.168.10.25`;
+  `forgejo.dev.d35c.net A 192.168.10.25` and
+  `harmonia.dev.d35c.net A 192.168.10.26`;
 - `useAsSystemResolver` remains false.
 
 The `redirect` zone answers both `app.d35c.net` and every subdomain such as
@@ -57,13 +71,16 @@ drift while the resolver addresses stay node-specific. Either host can answer
 app and dev queries without the other.
 
 `tuf` hosts no DNS role and does not import `app-dns.nix`; dev resolution is
-served only by hp1 and hp2. The site plan keeps the retired placeholder
-`192.168.10.17` unused; the Forgejo guest and its dev record use
-`192.168.10.25`.
+served only by hp1 and hp2, and `tuf` resolves dev names through the explicit
+`192.168.10.11` / `192.168.10.12` resolver list. The site plan keeps the
+retired placeholder `192.168.10.17` unused; the Forgejo guest and its dev
+record use `192.168.10.25`, and the Harmonia guest and its dev record use
+`192.168.10.26`.
 
 ## Scope and LAN prerequisite
 
 The role does not change router DHCP settings or client resolver configuration.
-LAN clients must use hp1 or hp2 as their resolver (or query it directly) to see
-`dev.d35c.net` names; clients still using the router resolver do not receive
-them until the separate cutover happens. `tuf` does not provide a resolver.
+Hosts use the explicit site resolver list, but LAN clients must still use hp1
+or hp2 as their resolver (or query it directly) to see `dev.d35c.net` names;
+clients still using the router resolver do not receive them until the separate
+cutover happens. `tuf` does not provide a resolver.
