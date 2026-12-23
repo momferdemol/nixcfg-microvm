@@ -49,11 +49,12 @@ networking, and route configuration must reference the same addresses without
 drifting.
 
 The `site.dev` definition owns the `dev.d35c.net` domain and a map of dev
-services with fixed addresses and ports, starting with
-`forgejo = "192.168.10.25:3000"`. The Forgejo guest entry on tuf takes its
-address from `site.dev.services.forgejo`, and the same map drives the dev DNS
-records. The retired placeholder `192.168.10.17` remains unused. `.25` is
-outside the router's DHCP pool and is not a reservation.
+services with fixed addresses and ports:
+`forgejo = "192.168.10.25:3000"` and `harmonia = "192.168.10.26:5000"`. The
+Forgejo and Harmonia guest entries on tuf take their addresses from
+`site.dev.services`, and the same map drives the dev DNS records. The retired
+placeholder `192.168.10.17` remains unused. `.25` and `.26` are outside the
+router's DHCP pool and are not reservations.
 
 The shared `site.app` and `site.dev` entries drive the dual-host DNS zones.
 `nix/modules/host/app-dns.nix` configures unbound on both hp1 and hp2 so each
@@ -63,13 +64,18 @@ host listens on its own site address and answers:
   zone;
 - `dev.d35c.net` via a `static` zone with explicit per-service records that
   point directly at each dev guest, currently
-  `forgejo.dev.d35c.net A 192.168.10.25`. There is no wildcard under
+  `forgejo.dev.d35c.net A 192.168.10.25` and
+  `harmonia.dev.d35c.net A 192.168.10.26`. There is no wildcard under
   `dev.d35c.net` and no proxy hop.
 
-DNS therefore survives the loss of either host while router and client resolver
-settings remain external. LAN clients must use hp1 or hp2 as their resolver to
-see dev names; the router resolver does not serve them until cutover. `tuf`
-hosts no DNS role and serves no dev records itself.
+Host resolver settings derive from the explicit `site.resolvers` list
+(`192.168.10.11` and `192.168.10.12`): hp1 uses `127.0.0.1` then
+`192.168.10.12`, hp2 uses `127.0.0.1` then `192.168.10.11`, and tuf uses both
+hp addresses without running a DNS role. DNS therefore survives the loss of
+either host while router and LAN client resolver settings remain external. LAN
+clients must still use hp1 or hp2 as their resolver to see dev names; the
+router resolver does not serve them until cutover. `tuf` hosts no DNS role and
+serves no dev records itself.
 
 ## Why guests use DHCP by default
 

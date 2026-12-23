@@ -35,6 +35,8 @@ shared modules and roles.
   DNS entry point for `app.d35c.net` with wildcard TLS and a floating VIP.
 - [Key-only administrative access](docs/feature/administrative-access.md) — one
   public key list for hosts and guests.
+- [Harmonia binary cache](docs/feature/harmonia-cache.md) — a private HTTPS
+  cache on `tuf` serving the host store with a signed agenix-managed key.
 
 ## Flake outputs
 

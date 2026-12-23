@@ -8,17 +8,22 @@ Defines LAN-only local resolution for `dev.d35c.net` service names on hp1 and hp
 
 ### Requirement: Structured site plan dev service definition
 
-The site plan SHALL replace the unused scalar `dev` placeholder with a structured `dev` definition containing domain `dev.d35c.net` and a map of dev services with fixed addresses and ports, starting with `forgejo = 192.168.10.25:3000`. DNS records and guest addressing SHALL derive from the same definition. IP `192.168.10.17` SHALL remain unused.
+The site plan SHALL replace the unused scalar `dev` placeholder with a structured `dev` definition containing domain `dev.d35c.net` and a map of dev services with fixed addresses and ports, including `forgejo = 192.168.10.25:3000` and `harmonia = 192.168.10.26:5000`. DNS records and guest addressing SHALL derive from the same definition. IP `192.168.10.17` SHALL remain unused.
 
 #### Scenario: Dev definition records the domain and Forgejo service
 
 - **WHEN** the site plan is evaluated
 - **THEN** `dev.domain` is `dev.d35c.net` and `dev.services.forgejo` provides address `192.168.10.25` and port `3000`
 
+#### Scenario: Dev definition records the Harmonia service
+
+- **WHEN** the site plan is evaluated
+- **THEN** `dev.services.harmonia` provides address `192.168.10.26` and port `5000`
+
 #### Scenario: Dev address is not the retired placeholder
 
 - **WHEN** the dev services are inspected
-- **THEN** no dev service uses `192.168.10.17` and the Forgejo guest entry uses the address from the dev definition
+- **THEN** no dev service uses `192.168.10.17` and the Forgejo and Harmonia guest entries use the addresses from the dev definition
 
 #### Scenario: Future dev service uses the same structure
 
@@ -27,7 +32,7 @@ The site plan SHALL replace the unused scalar `dev` placeholder with a structure
 
 ### Requirement: Local dev zone on hp1 and hp2
 
-Both hp1 and hp2 SHALL serve a private local unbound zone for `dev.d35c.net` containing explicit per-service A records, starting with `forgejo.dev.d35c.net` at `192.168.10.25`. The zone SHALL NOT use a wildcard redirect. Resolver listen addresses, LAN access control, and the non-system-resolver setting SHALL remain consistent with the existing node-local resolver role.
+Both hp1 and hp2 SHALL serve a private local unbound zone for `dev.d35c.net` containing explicit per-service A records, including `forgejo.dev.d35c.net` at `192.168.10.25` and `harmonia.dev.d35c.net` at `192.168.10.26`. The zone SHALL NOT use a wildcard redirect. Resolver listen addresses and LAN access control SHALL remain consistent with the existing node-local resolver role; host system resolver lists SHALL be configured explicitly by the site resolver capability rather than by unbound's implicit setting.
 
 #### Scenario: Forgejo name resolves on hp1
 
@@ -38,6 +43,16 @@ Both hp1 and hp2 SHALL serve a private local unbound zone for `dev.d35c.net` con
 
 - **WHEN** a LAN client queries the hp2 unbound resolver for `forgejo.dev.d35c.net`
 - **THEN** unbound answers `192.168.10.25`
+
+#### Scenario: Harmonia name resolves on hp1
+
+- **WHEN** a LAN client queries the hp1 unbound resolver for `harmonia.dev.d35c.net`
+- **THEN** unbound answers `192.168.10.26`
+
+#### Scenario: Harmonia name resolves on hp2
+
+- **WHEN** a LAN client queries the hp2 unbound resolver for `harmonia.dev.d35c.net`
+- **THEN** unbound answers `192.168.10.26`
 
 #### Scenario: Unknown dev name is not wildcarded
 
@@ -57,6 +72,11 @@ Each `dev.d35c.net` record SHALL resolve directly to the fixed address of the gu
 
 - **WHEN** `forgejo.dev.d35c.net` is resolved through hp1 or hp2
 - **THEN** it answers `192.168.10.25`, not the app VIP `192.168.10.16`
+
+#### Scenario: Harmonia resolves directly to the guest
+
+- **WHEN** `harmonia.dev.d35c.net` is resolved through hp1 or hp2
+- **THEN** it answers `192.168.10.26`, not the app VIP `192.168.10.16`
 
 #### Scenario: Proxy guests do not serve dev names
 

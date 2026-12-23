@@ -8,14 +8,23 @@
 
 let
   node = site.hosts.${nodeName};
+
+  # A DNS host prefers its own local unbound, then falls back to the other
+  # sites in the list. Other hosts use the full list in order. Both
+  # networking.nameservers and the bridge DNS derive from this one list so they
+  # cannot drift.
+  resolvers =
+    if builtins.elem node.address site.resolvers then
+      [ "127.0.0.1" ] ++ lib.filter (address: address != node.address) site.resolvers
+    else
+      site.resolvers;
 in
 {
   # networkd owns the wired interface; NetworkManager is disabled in base.nix
   # so the two stacks never manage the uplink at the same time.
   networking.useNetworkd = true;
 
-  # Keep the host on the site gateway resolver during the staged cutover.
-  networking.nameservers = [ site.gateway ];
+  networking.nameservers = resolvers;
 
   systemd.network = {
     enable = true;
@@ -33,7 +42,7 @@ in
       matchConfig.Name = site.bridge;
       address = [ "${node.address}/${toString site.prefixLength}" ];
       gateway = [ site.gateway ];
-      dns = [ site.gateway ];
+      dns = resolvers;
       networkConfig.DHCP = "no";
     };
 

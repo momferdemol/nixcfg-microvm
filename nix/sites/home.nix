@@ -18,6 +18,10 @@ let
         address = "192.168.10.25";
         port = 3000;
       };
+      harmonia = {
+        address = "192.168.10.26";
+        port = 5000;
+      };
     };
   };
 
@@ -50,7 +54,20 @@ in
   prefixLength = 24;
   gateway = "192.168.10.1";
   bridge = "br0";
+  # Explicit host resolver addresses for the site's two DNS hosts, in preference
+  # order. Hosts whose own address appears here prefer their local unbound first.
+  resolvers = [
+    "192.168.10.11"
+    "192.168.10.12"
+  ];
   inherit app dev;
+
+  # Public trust material for the private Harmonia binary cache. The signing
+  # key itself is stored only as agenix ciphertext under nix/secrets/.
+  cache = {
+    url = "https://harmonia.dev.d35c.net";
+    publicKey = "harmonia.dev.d35c.net-1:CaPXbneCMirFYcHYHrscK9Xdwkwf+vd1BYkijP/WoD8=";
+  };
 
   # LAN NFS server and the exports it publishes. A consumer references an
   # export by name so the server and path live in one place.
@@ -101,6 +118,10 @@ in
         forgejo = {
           mac = "02:00:00:00:13:01";
           address = dev.services.forgejo.address;
+        };
+        harmonia = {
+          mac = "02:00:00:00:13:02";
+          address = dev.services.harmonia.address;
         };
       };
     };

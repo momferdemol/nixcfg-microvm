@@ -3,15 +3,21 @@
   lib,
   pkgs,
   nodeName,
+  site,
   ...
 }:
 
 {
-  # Experimental features
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
+  # Experimental features and site binary cache client settings. The extra-*
+  # settings append to the NixOS defaults such as cache.nixos.org.
+  nix.settings = {
+    experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
+    extra-substituters = [ site.cache.url ];
+    extra-trusted-public-keys = [ site.cache.publicKey ];
+  };
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
@@ -45,10 +51,13 @@
   # The operator account authenticates by key only
   security.sudo.wheelNeedsPassword = false;
 
-  # Active fast fetch at login
+  # Active fast fetch at login. Only run on interactive terminals so
+  # non-interactive SSH commands such as nix copy / ssh-ng keep clean stdio.
   programs.bash = {
     loginShellInit = ''
-      ${pkgs.fastfetch}/bin/fastfetch
+      if [ -t 0 ] && [ -t 1 ]; then
+        ${pkgs.fastfetch}/bin/fastfetch
+      fi
     '';
   };
 

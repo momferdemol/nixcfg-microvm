@@ -122,7 +122,7 @@ Caddy on the guest SHALL terminate HTTPS on TCP 443, redirect plain HTTP on TCP 
 
 ### Requirement: Shared Route53 credential secret handling
 
-The guest's Route53 credential SHALL be stored only in the shared agenix-encrypted secret `nix/secrets/route53.env.age` reused with the proxy guests, decryptable by the administrative keys, both proxy guests' persistent SSH host keys, and the Forgejo guest's persistent SSH host key. No separate Forgejo Route53 secret file SHALL exist, and the decrypted environment file SHALL be readable only by the Caddy service context.
+The guest's Route53 credential SHALL be stored only in the shared agenix-encrypted secret `nix/secrets/route53.env.age` reused with the proxy guests and the Harmonia cache guest, decryptable by the administrative keys, both proxy guests' persistent SSH host keys, the Forgejo guest's persistent SSH host key, and the Harmonia guest's persistent SSH host key. No separate Forgejo or Harmonia Route53 secret file SHALL exist, and the decrypted environment file SHALL be readable only by the Caddy service context.
 
 #### Scenario: Guest decrypts shared credential at activation
 
@@ -132,7 +132,7 @@ The guest's Route53 credential SHALL be stored only in the shared agenix-encrypt
 #### Scenario: Secret recipients include the guest host key
 
 - **WHEN** `nix/secrets/agenix-rules.nix` is inspected
-- **THEN** the `route53.env.age` recipient list contains the administrative keys, both proxy guest host keys, and the Forgejo guest host key, and no `forgejo-route53.env.age` file exists
+- **THEN** the `route53.env.age` recipient list contains the administrative keys, both proxy guest host keys, the Forgejo guest host key, and the Harmonia guest host key, and no separate Forgejo or Harmonia Route53 secret file exists
 
 #### Scenario: Cleartext is not stored in the repository or Nix store
 
