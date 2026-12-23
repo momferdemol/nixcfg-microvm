@@ -5,10 +5,13 @@
 }:
 
 {
-  # Active fast fetch at login
+  # Active fast fetch at login. Only run on interactive terminals so
+  # non-interactive SSH commands such as git-upload-pack keep clean stdio.
   programs.bash = {
     loginShellInit = ''
-      ${pkgs.fastfetch}/bin/fastfetch
+      if [ -t 0 ] && [ -t 1 ]; then
+        ${pkgs.fastfetch}/bin/fastfetch
+      fi
     '';
   };
 
